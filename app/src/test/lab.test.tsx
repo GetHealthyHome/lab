@@ -1,0 +1,106 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dueEmails, type LabData } from "../../../supabase/functions/_shared/emails";
+
+const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock("../lib/auth", () => ({ useAuth: () => auth.value }));
+vi.mock("../lib/api", () => ({
+  listTools: vi.fn(async () => TOOLS), listPeople: vi.fn(async () => []), listOpenAlerts: vi.fn(async () => []), listOpenDamage: vi.fn(async () => []),
+  listKiosks: vi.fn(async () => []), lastCheck: vi.fn(async () => null), signPhotoUrls: vi.fn(async () => ({})),
+  recordReturn: vi.fn(async () => {}), saveTool: vi.fn(async () => {}), uploadToolPhoto: vi.fn(async () => "p"), signCheck: vi.fn(async () => {}),
+}));
+import App from "../App";
+import * as api from "../lib/api";
+import { nextAssetId } from "../lib/format";
+import type { Tool } from "../lib/types";
+import { settingsProblem } from "../pages/SettingsPage";
+
+const tool = (id: string, more: Partial<Tool> = {}): Tool => ({
+  asset_id: id, qr_code: null, name: `Tool ${id}`, category: null, brand: null, model: null, serial: null, spot_id: null, status: "available", notes: null,
+  nfc_uid: "04AA" + id, photo_path: null, photo_source_url: null, photo_error: null, state: "available", txn_id: null, holder_id: null, holder: null,
+  out_since: null, due_at: null, overdue: false, ...more });
+const TOOLS = [
+  tool("HHA-001", { nfc_uid: null }),
+  tool("HHA-002", { state: "out", txn_id: "t2", holder: "Ana", holder_id: "S-2", out_since: "2027-01-04T14:00:00Z", due_at: "2027-01-04T15:00:00Z" }),
+  tool("HHA-003", { state: "out", txn_id: "t3", holder: "Sam", holder_id: "S-3", out_since: "2027-01-04T12:00:00Z", due_at: "2027-01-04T16:00:00Z", overdue: true }),
+];
+const show = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>);
+const signedIn = { loading: false, session: { user: { id: "u", email: "a@example.com" } }, role: "staff", error: null, signOut: vi.fn() };
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("the app", () => {
+  it("shows nothing to a login that isn't on the access list", async () => {
+    auth.value = { ...signedIn, role: null };
+    show("/dashboard");
+    expect(screen.getByText("No access")).toBeTruthy();
+    expect(api.listTools).not.toHaveBeenCalled();
+  });
+
+  it("lists what's out with overdue first, and records a return", async () => {
+    auth.value = signedIn;
+    show("/dashboard");
+    const rows = within(await screen.findByRole("region", { name: "Out now" })).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Sam"), expect.stringContaining("Ana")]);
+    expect(within(rows[0]).getByText("Overdue")).toBeTruthy();
+    fireEvent.click(within(rows[0]).getByText("It's back"));
+    fireEvent.click(screen.getByRole("button", { name: "Record the return" }));
+    await waitFor(() => expect(api.recordReturn).toHaveBeenCalledWith("HHA-003"));
+  });
+
+  it("filters to tools that still need a tag and adds one with the next number", async () => {
+    auth.value = signedIn;
+    show("/tools?show=untagged");
+    expect(await screen.findByText("Tool HHA-001")).toBeTruthy();
+    expect(screen.queryByText("Tool HHA-002")).toBeNull();
+    fireEvent.click(screen.getByText("Add a tool"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Gauge " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.saveTool).toHaveBeenCalledWith("HHA-004", expect.objectContaining({ name: "Gauge", serial: null }), true));
+  });
+
+  it("signs the nightly check with only the surprises", async () => {
+    auth.value = signedIn;
+    show("/check");
+    fireEvent.click(await screen.findByLabelText("Tool HHA-001 is not right"));
+    fireEvent.change(screen.getByLabelText("What's wrong with Tool HHA-001"), { target: { value: "Gone" } });
+    fireEvent.click(screen.getByText("Sign off: 2 right, 1 not"));
+    await waitFor(() => expect(api.signCheck).toHaveBeenCalledWith(2, [{ asset_id: "HHA-001", name: "Tool HHA-001", note: "Gone" }]));
+  });
+});
+
+it("numbers the next tool after the highest one in use", () => {
+  expect(nextAssetId([])).toBe("HHA-001");
+  expect(nextAssetId(["HHA-009", "HHA-040", "odd"])).toBe("HHA-041");
+});
+
+it("refuses a mistyped address and emails with nobody to send to", () => {
+  const s = { alert_email: "", digest_email: "", emails_on: "no" };
+  expect(settingsProblem(s)).toBeNull();
+  expect(settingsProblem({ ...s, emails_on: "yes" })).toMatch(/at least one/);
+  expect(settingsProblem({ ...s, alert_email: "a@b.com, nope" })).toMatch(/nope/);
+});
+
+describe("emails", () => {
+  const monday7 = new Date("2027-01-04T12:10:00Z"); // 7:10 AM in New York
+  const data = (settings: Record<string, string> = {}, sent: string[] = []): LabData => ({
+    tools: TOOLS, sent, people: [{ person_id: "S-2", name: "Ana <b>" }], checks: [],
+    alerts: [{ alert_id: "a1", type: "missing_tool", status: "open", opened: "", asset_id: "HHA-001", last_person_id: "S-2", details: null }],
+    settings: { emails_on: "yes", alert_email: "i@example.com", digest_email: "m@example.com", digest_hour: "7", ...settings },
+  });
+  const keys = (d: LabData, at = monday7) => dueEmails(d, at, "https://x.example").map((e) => e.key);
+  const late = "overdue:t3:2027-01-04T16:00:00Z";
+
+  it("sends nothing while switched off", () => expect(keys(data({ emails_on: "no" }))).toEqual([]));
+  it("sends each overdue tool, missing tool and morning once", () => {
+    expect(keys(data())).toEqual([late, "missing:a1", "digest:2027-01-04"]);
+    expect(keys(data({}, [late, "missing:a1", "digest:2027-01-04"]))).toEqual([]);
+  });
+  it("sends the morning summary only on weekdays at its hour", () => {
+    const d = data({ alert_email: "" });
+    expect(keys(d, new Date("2027-01-04T13:10:00Z"))).toEqual([]);
+    expect(keys(d, new Date("2027-01-09T12:10:00Z"))).toEqual([]); // Saturday
+    expect(keys(d, new Date("2027-07-05T11:10:00Z"))).toEqual(["digest:2027-07-05"]); // summer time
+  });
+  it("never lets a name put code in an email", () => expect(dueEmails(data(), monday7, "u")[1].html).toContain("Ana &lt;b&gt;"));
+});
