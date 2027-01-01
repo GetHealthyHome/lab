@@ -200,6 +200,7 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 #welcome.on #hi { animation:pop .4s .25s cubic-bezier(.3,1.5,.6,1) both; }
 #hi::before { content:""; position:absolute; left:-20px; top:50%; border:12px solid transparent; border-right:22px solid #fffdf7; border-left:0; }
 #hi b { display:block; font-size:42px; line-height:1.1; font-weight:800; letter-spacing:-.02em; color:#2f7d1f; overflow-wrap:anywhere; } #hi span { display:block; margin-top:10px; font-size:34px; line-height:1.2; font-weight:700; }
+#sleep { position:fixed; inset:0; z-index:9; background:#000; cursor:none; }
 @keyframes pop { from { transform:scale(.3); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .radar i, .toright path, .field::after { animation:none; } .toright path { opacity:1; } }
 </style>
@@ -213,6 +214,7 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 </header>
 <main id="main"></main></div>
 <div id="welcome"><video src="/static/welcome.mp4" muted playsinline preload="auto"></video><div id="hi"></div></div>
+<div id="sleep" hidden></div>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -253,6 +255,8 @@ const go = fn => Promise.resolve().then(fn).catch(() => {}).finally(poll);
 async function poll() {
   try { st = await call("GET", "/api/session"); net(true); }
   catch { net(false); return tick(); }
+  // it covers the buttons, so the tap that wakes the screen presses nothing; just after a tap, an older answer may still say asleep
+  $("sleep").hidden = !st.asleep || Date.now() - lastTap < 2000;
   const ev = st.last_event;
   document.documentElement.dataset.theme = st.theme;
   if (lastSeq === null) lastSeq = ev ? ev.seq : 0;  // don't replay an old scan after a reload
@@ -641,11 +645,12 @@ function sendReport(url, extra) {
 }
 document.addEventListener("click", e => {
   lastTap = Date.now();
+  $("sleep").hidden = true;
   const b = e.target.closest("[data-act]");
   if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset.arg);
 });
 document.addEventListener("contextmenu", e => e.preventDefault());  // long-press menus
-document.addEventListener("pointerdown", () => { fetch("/api/wake", {method: "POST"}).catch(() => {}); });  // brightens a dimmed screen
+document.addEventListener("pointerdown", () => { fetch("/api/wake", {method: "POST"}).catch(() => {}); });  // brightens a dim or dark screen
 poll(); setInterval(poll, 1000);
 loadPhotos(); setInterval(loadPhotos, 60000);  // photos synced down from the Sheet show up within a minute
 </script>
