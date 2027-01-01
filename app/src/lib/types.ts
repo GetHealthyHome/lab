@@ -31,6 +31,7 @@ export interface Person {
   email: string | null;
   role: "student" | "instructor" | "supervisor";
   active: boolean;
+  has_pin?: boolean;
 }
 export interface Alert {
   alert_id: string;

@@ -4,7 +4,7 @@ import { ErrorBanner } from "../components/Banner";
 import Dialog from "../components/Dialog";
 import ToolPhoto from "../components/ToolPhoto";
 import * as api from "../lib/api";
-import { nextAssetId } from "../lib/format";
+import { fmtDateTime, nextAssetId } from "../lib/format";
 import { shrinkPhoto, usePhotoUrls } from "../lib/photos";
 import type { Tool, ToolState } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
@@ -18,6 +18,25 @@ const SHOW = {
   nophoto: ["No photo yet", (t: Tool) => t.status !== "retired" && !t.photo_path],
   retired: ["Retired", (t: Tool) => t.status === "retired"],
 } as const;
+
+const COLUMNS: [string, (t: Tool) => string | null][] = [
+  ["Asset number", (t) => t.asset_id], ["Name", (t) => t.name], ["Brand", (t) => t.brand], ["Model", (t) => t.model],
+  ["Serial number", (t) => t.serial], ["Category", (t) => t.category], ["Where it lives", (t) => t.spot_id], ["Status", (t) => STATE[t.state][0]],
+  ["Who has it", (t) => t.holder], ["Due back", (t) => fmtDateTime(t.due_at)], ["Tag linked", (t) => (t.nfc_uid ? "Yes" : "No")], ["Notes", (t) => t.notes],
+];
+/** The tool list as a spreadsheet file, header row first. */
+export function toolsCsv(tools: Tool[]): string {
+  const cell = (v: string | null) => {
+    const s = /^[=+@\t\r]/.test(v ?? "") ? `'${v}` : v ?? ""; // Excel would run it as a formula
+    return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  return [COLUMNS.map(([h]) => h), ...tools.map((t) => COLUMNS.map(([, get]) => cell(get(t))))].map((r) => r.join(",")).join("\r\n");
+}
+function download(tools: Tool[]) {
+  const url = URL.createObjectURL(new Blob(["\ufeff" + toolsCsv(tools)], { type: "text/csv" })); // the mark tells Excel it's UTF-8
+  Object.assign(document.createElement("a"), { href: url, download: `lab-tools-${new Date().toLocaleDateString("en-CA")}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function ToolsPage() {
   const { data, loading, error, reload } = useLoad<Tool[]>(api.listTools, []);
@@ -35,7 +54,8 @@ export default function ToolsPage() {
     <div className="stack">
       <div className="pagehead">
         <div><h1>Tools</h1><p className="muted">{data.filter((t) => t.status !== "retired").length} tools. Tags are linked at the kiosk: pick the tool there, then tap its sticker.</p></div>
-        <button className="btn primary" onClick={() => setEditing("new")}>Add a tool</button>
+        <div className="row wrap"><button className="btn" onClick={() => download(shown)} disabled={shown.length === 0}>Export this list</button>
+          <button className="btn primary" onClick={() => setEditing("new")}>Add a tool</button></div>
       </div>
       <div className="toolbar">
         <input className="input search" type="search" aria-label="Search tools" placeholder="Name, brand, model or serial" value={q} onChange={(e) => setQ(e.target.value)} />

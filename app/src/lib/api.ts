@@ -33,13 +33,16 @@ export async function uploadToolPhoto(assetId: string, photo: Blob): Promise<str
   return path;
 }
 
-const PERSON = "person_id, id_code, name, email, role, active";
+const PERSON = "person_id, id_code, name, email, role, active, has_pin";
 export const listPeople = async (): Promise<Person[]> => check(await supabase.from("lab_people").select(PERSON).order("name"));
 export async function savePerson(p: Person, isNew: boolean): Promise<void> {
-  const { person_id, ...rest } = p;
-  if (isNew) check(await supabase.from("lab_people").insert(p));
+  const { person_id, has_pin: _, ...rest } = p; // the database works has_pin out
+  if (isNew) check(await supabase.from("lab_people").insert({ person_id, ...rest }));
   else check(await supabase.from("lab_people").update(rest).eq("person_id", person_id));
 }
+
+/** Makes a new PIN and returns it, the only time it can be seen. */
+export const givePin = async (personId: string): Promise<string> => check(await supabase.rpc("lab_give_pin", { p_person_id: personId }));
 
 export const listOpenAlerts = async (): Promise<Alert[]> =>
   check(await supabase.from("lab_alerts").select("*").in("status", ["open", "acknowledged"]).order("opened", { ascending: false }));

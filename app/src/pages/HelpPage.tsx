@@ -5,7 +5,7 @@ const SETUP: [string, ReactNode][] = [
   ["Add the tool here", <>On <Link to="/tools">Tools</Link>, with its photo and model number.</>],
   ["Tag it at the kiosk", "An instructor picks the tool on the kiosk and taps a sticker on the reader."],
   ["Add the person here", <>On <Link to="/people">Students &amp; Staff</Link>, as a student or an instructor.</>],
-  ["Give them a PIN", "An instructor does this at the kiosk. 4 digits for students, 6 for instructors."],
+  ["Give them a PIN", "On the same page. 4 digits for students, 6 for instructors."],
 ];
 const DAILY: [string, ReactNode][] = [
   ["Student enters their PIN", "They choose Check out or Return on the kiosk first."],
@@ -21,15 +21,16 @@ const FAQ: [string, [string, ReactNode][]][] = [
     ["How do I add a student?", <ol>
       <li>Open <Link to="/people">Students &amp; Staff</Link> and click <b>Add a person</b>.</li>
       <li>Type their name, choose <b>Student</b> and save. Their ID is filled in for you.</li>
-      <li>Wait up to 10 minutes for the kiosk to get the change.</li>
-      <li>At the kiosk, an instructor opens <b>Need help?</b>, then <b>Instructor login</b>, then <b>Give a PIN</b>, and picks the student. The PIN shows once.</li></ol>],
+      <li>Click <b>Give a PIN</b> next to their name and write it down. It shows only once.</li>
+      <li>Their PIN works at the kiosk in about 2 minutes.</li></ol>],
     ["How do I add an instructor?", "The same way as a student, but choose Instructor. Their PIN has 6 digits, and they can open instructor mode at the kiosk. It doesn't let them into this website."],
     ["How do I let someone into this website?", <>An admin opens <Link to="/settings">Settings</Link>, finds <b>Who can open this app</b> and adds the email they use for the other Healthy Home apps. They need one of those logins first.</>],
     ["How do I add a tool?", <ol>
       <li>Open <Link to="/tools">Tools</Link> and click <b>Add a tool</b>.</li>
       <li>Fill in the name, brand, model and serial number. The asset number is filled in for you.</li>
       <li>Choose a photo, or paste a picture's web address, and save.</li>
-      <li>Wait up to 10 minutes, then tag it at the kiosk.</li></ol>],
+      <li>Wait about 2 minutes, then tag it at the kiosk.</li></ol>],
+    ["How do I get the tool list as a spreadsheet?", <>On <Link to="/tools">Tools</Link>, click <b>Export this list</b>. It saves the tools you're looking at, so search or filter first if you only want some. The file opens in Excel or Google Sheets.</>],
     ["How do I put a sticker on a tool?", <ol>
       <li>Stick it on a clean, flat spot. Metal can block a sticker unless it's the on-metal kind, so try it on the reader first.</li>
       <li>At the kiosk, open <b>Need help?</b>, then <b>Instructor login</b>, and enter your PIN.</li>
@@ -37,7 +38,7 @@ const FAQ: [string, [string, ReactNode][]][] = [
       <li>Hold the sticker flat on the reader until the kiosk says it's linked.</li></ol>],
   ]],
   ["Fixing things", [
-    ["Someone forgot their PIN", <>At the kiosk, an instructor opens <b>Give a PIN</b> and picks them. The new PIN replaces the old one. To help them right away, use <b>Start for a student</b> instead.</>],
+    ["Someone forgot their PIN", <>On <Link to="/people">Students &amp; Staff</Link>, click <b>New PIN</b> next to their name. The old one stops working, and the new one works in about 2 minutes. An instructor can also do it at the kiosk with <b>Give a PIN</b>. To help them right away, use <b>Start for a student</b> instead.</>],
     ["The keypad is locked", "Five wrong PINs in a row lock it for one minute. Wait for the countdown, then try again."],
     ["A sticker fell off or won't read", <>At the kiosk, an instructor opens <b>Tool photos &amp; stickers</b>, picks the tool, taps <b>Link NFC sticker</b> and taps a new one. The new sticker replaces the old one.</>],
     ["A tool came back but still shows as out", <>It wasn't tapped in. On the <Link to="/dashboard">Dashboard</Link>, find it under <b>Out now</b> and click <b>It's back</b>.</>],
