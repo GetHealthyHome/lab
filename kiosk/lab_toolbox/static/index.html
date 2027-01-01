@@ -103,9 +103,9 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 /* PIN keypad (the start screen) */
 .pin { flex:1; display:flex; align-items:center; justify-content:center; gap:48px; min-height:0; }
 .pin-l { width:372px; display:flex; flex-direction:column; align-items:center; text-align:center; }
-.seg { display:flex; gap:4px; padding:4px; width:100%; border-radius:20px; background:var(--well); border:1px solid var(--rim); margin-bottom:16px; }
-.seg button { flex:1; border:0; background:transparent; color:var(--text2); border-radius:16px; }
-.seg button.on { background:var(--blue); color:#fff; box-shadow:0 2px 10px color-mix(in srgb, var(--blue) 40%, transparent); }
+.seg { display:flex; gap:12px; width:100%; margin-bottom:16px; }
+.seg button { flex:1; border:2px solid color-mix(in srgb, var(--text2) 45%, transparent); background:transparent; color:var(--text2); border-radius:20px; }
+.seg button.on { background:var(--blue); border-color:color-mix(in srgb, #fff 45%, var(--blue)); color:#fff; box-shadow:0 2px 10px color-mix(in srgb, var(--blue) 40%, transparent); }
 .dots { display:flex; gap:20px; padding:13px 28px; margin:14px 0 10px; border-radius:30px; background:var(--well); border:1px solid var(--rim); }
 .dots b { width:18px; height:18px; border-radius:50%; background:var(--key); border:1px solid var(--rim); transition:all .15s; }
 .dots b.f { background:var(--blue); border-color:var(--blue); transform:scale(1.12); box-shadow:0 0 12px color-mix(in srgb, var(--blue) 70%, transparent); }
