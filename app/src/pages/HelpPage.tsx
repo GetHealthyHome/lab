@@ -30,7 +30,6 @@ const FAQ: [string, [string, ReactNode][]][] = [
       <li>Fill in the name, brand, model and serial number. The asset number is filled in for you.</li>
       <li>Choose a photo, or paste a picture's web address, and save.</li>
       <li>Wait about 2 minutes, then tag it at the kiosk.</li></ol>],
-    ["What is the three-character code on each tool?", <>A short name for labels and notes, such as K7M. Every tool gets its own, and it never changes. Type it into the search box on <Link to="/tools">Tools</Link> to find the tool.</>],
     ["How do I get the tool list as a spreadsheet?", <>On <Link to="/tools">Tools</Link>, click <b>Export this list</b>. It saves the tools you're looking at, so search or filter first if you only want some. The file opens in Excel or Google Sheets.</>],
     ["How do I put a sticker on a tool?", <ol>
       <li>Stick it on a clean, flat spot. Metal can block a sticker unless it's the on-metal kind, so try it on the reader first.</li>

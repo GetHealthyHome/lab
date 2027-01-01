@@ -20,7 +20,7 @@ const SHOW = {
 } as const;
 
 const COLUMNS: [string, (t: Tool) => string | null][] = [
-  ["Code", (t) => t.code], ["Asset number", (t) => t.asset_id], ["Name", (t) => t.name], ["Brand", (t) => t.brand], ["Model", (t) => t.model],
+  ["Asset number", (t) => t.asset_id], ["Name", (t) => t.name], ["Brand", (t) => t.brand], ["Model", (t) => t.model],
   ["Serial number", (t) => t.serial], ["Category", (t) => t.category], ["Where it lives", (t) => t.spot_id], ["Status", (t) => STATE[t.state][0]],
   ["Who has it", (t) => t.holder], ["Due back", (t) => fmtDateTime(t.due_at)], ["Tag linked", (t) => (t.nfc_uid ? "Yes" : "No")], ["Notes", (t) => t.notes],
 ];
@@ -46,7 +46,7 @@ export default function ToolsPage() {
   const [editing, setEditing] = useState<Tool | "new" | null>(null);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return data.filter((x) => SHOW[show][1](x) && (!t || [x.name, x.brand, x.model, x.serial, x.asset_id, x.code, x.category].some((s) => s?.toLowerCase().includes(t))));
+    return data.filter((x) => SHOW[show][1](x) && (!t || [x.name, x.brand, x.model, x.serial, x.asset_id, x.category].some((s) => s?.toLowerCase().includes(t))));
   }, [data, q, show]);
   const photos = usePhotoUrls(shown.map((t) => t.photo_path));
 
@@ -58,7 +58,7 @@ export default function ToolsPage() {
           <button className="btn primary" onClick={() => setEditing("new")}>Add a tool</button></div>
       </div>
       <div className="toolbar">
-        <input className="input search" type="search" aria-label="Search tools" placeholder="Name, code, brand, model or serial" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input search" type="search" aria-label="Search tools" placeholder="Name, brand, model or serial" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="select" aria-label="Show" value={show} onChange={(e) => setParams(e.target.value === "all" ? {} : { show: e.target.value }, { replace: true })}>
           {Object.entries(SHOW).map(([k, [label, test]]) => <option key={k} value={k}>{label} ({data.filter(test).length})</option>)}
         </select>
@@ -71,7 +71,7 @@ export default function ToolsPage() {
             return (
               <button key={t.asset_id} className="toolcard" onClick={() => setEditing(t)}>
                 {url ? <ToolPhoto url={url} name={t.name} /> : <span className="nophoto">{t.photo_error ? "Picture couldn't be copied" : t.photo_source_url ? "Picture on its way" : "No photo"}</span>}
-                <b>{t.name} <span className="pill code">{t.code}</span></b>
+                <b>{t.name}</b>
                 <span className="subtle">{[t.brand, t.model].filter(Boolean).join(" ") || "No model"}<br />{t.serial ? `SN ${t.serial}` : "No serial"} · {t.asset_id}</span>
                 <span className="row wrap"><span className={`pill ${STATE[t.state][1]}`}>{STATE[t.state][0]}</span>
                   {t.status !== "retired" && !t.nfc_uid && <span className="pill warn">Needs a tag</span>}</span>
@@ -109,7 +109,6 @@ function ToolEditor({ tool, all, photoUrl, onClose, onSaved }: { tool: Tool | nu
   return (
     <Dialog title={tool ? tool.name : "Add a tool"} onSave={save} onClose={onClose}>
       {photoUrl && <ToolPhoto url={photoUrl} name={tool!.name} size="lg" />}
-      {tool && <p>Short code <b className="pill code">{tool.code}</b> <span className="subtle">for labels and notes</span></p>}
       {field("name", "Name", { required: true })}
       <div className="grid2">{field("brand", "Brand")}{field("model", "Model number")}</div>
       <div className="grid2">{field("serial", "Serial number", { className: "input code" })}
