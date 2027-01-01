@@ -356,6 +356,8 @@ def sounded(app: FastAPI, act) -> dict:
     app.state.buzzer.play("accepted")
     app.state.last_event = {"seq": seq, "ok": True, "kind": "accepted", "text": _say(result), "at": now_iso(),
                             "asset_id": result.get("asset_id")}  # the screen shows this tool's picture
+    if "person" in result and "action" in result:  # a PIN just started a session: the screen plays the welcome
+        app.state.last_event["welcome"] = {"name": result["person"].split()[0], "action": result["action"]}
     return result
 
 
