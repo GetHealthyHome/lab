@@ -7,7 +7,10 @@ const auth = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("../lib/auth", () => ({ useAuth: () => auth.value }));
 vi.mock("../lib/api", () => ({
   listTools: vi.fn(async () => TOOLS), listPeople: vi.fn(async () => []), listOpenAlerts: vi.fn(async () => []), listOpenDamage: vi.fn(async () => []),
-  listKiosks: vi.fn(async () => []), lastCheck: vi.fn(async () => null), signPhotoUrls: vi.fn(async () => ({})),
+  listKiosks: vi.fn(async () => []), lastCheck: vi.fn(async () => null), signPhotoUrls: vi.fn(async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `https://signed.test/${p}`]))),
+  listHistory: vi.fn(async () => [
+    { txn_id: "a", ts: "2027-01-04T14:00:00Z", asset_id: "HHA-002", person_id: "S-2", action: "out", override_by: null, kiosk_id: "gate-1", gate_photo: "kiosk/gate-1/a.jpg" },
+    { txn_id: "b", ts: "2027-01-04T13:00:00Z", asset_id: "HHA-003", person_id: "S-3", action: "in", override_by: "Ana", kiosk_id: "dashboard", gate_photo: null }]),
   recordReturn: vi.fn(async () => {}), saveTool: vi.fn(async () => {}), uploadToolPhoto: vi.fn(async () => "p"), signCheck: vi.fn(async () => {}),
 }));
 import App from "../App";
@@ -67,6 +70,14 @@ describe("the app", () => {
     fireEvent.change(screen.getByLabelText("What's wrong with Tool HHA-001"), { target: { value: "Gone" } });
     fireEvent.click(screen.getByText("Sign off: 2 right, 1 not"));
     await waitFor(() => expect(api.signCheck).toHaveBeenCalledWith(2, [{ asset_id: "HHA-001", name: "Tool HHA-001", note: "Gone" }]));
+  });
+
+  it("shows the checkout camera's photo in the history, full size on click", async () => {
+    auth.value = signedIn;
+    show("/history");
+    const img = await screen.findByAltText("Photo of S-2 at the kiosk");
+    expect(img.closest("a")!.href).toBe("https://signed.test/kiosk/gate-1/a.jpg");
+    expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 
   it("explains itself, with every link going to a real page", async () => {
