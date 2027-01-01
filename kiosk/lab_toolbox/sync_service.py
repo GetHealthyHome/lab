@@ -1,5 +1,7 @@
 """Sync service: its own process (systemd), so a slow network never touches the scan screen.
 
+With LAB_KIOSK_URL and LAB_KIOSK_KEY set it talks to the Lab Toolbox app (app_sink.py); otherwise to Google, as below.
+
 Every PUSH_SECONDS it drains the outbox to Google; every PULL_SECONDS it copies tools, spots and people down.
 Run: KIOSK_DB=kiosk.db GOOGLE_KEY_FILE=/data/key.json SHEET_ID=... DRIVE_FOLDER_ID=... python -m lab_toolbox.sync_service
 Without a Shared Drive, run lab_toolbox.drive_login once: photos then go up under that person's sign-in.
@@ -11,6 +13,7 @@ import time
 from datetime import datetime
 
 from . import db, sync
+from .app_sink import AppSink
 from .google import GoogleSink
 
 log = logging.getLogger("lab_toolbox.sync")
@@ -33,13 +36,21 @@ def run_once(conn, sink, do_pull: bool, kiosk_id: str = "gate-1") -> bool:
     return True
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    conn = db.connect(os.environ.get("KIOSK_DB", "kiosk.db"))
-    sink = GoogleSink.from_service_account(
+def make_sink(conn):
+    if url := os.environ.get("LAB_KIOSK_URL"):
+        import requests
+
+        return AppSink(requests.Session(), conn, url, os.environ["LAB_KIOSK_KEY"], os.environ.get("PHOTO_DIR", "photos"))
+    return GoogleSink.from_service_account(
         os.environ["GOOGLE_KEY_FILE"], conn, os.environ["SHEET_ID"], os.environ.get("DRIVE_FOLDER_ID", ""),
         os.environ.get("GOOGLE_USER_FILE", "/data/google-user.json"),
     )
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    conn = db.connect(os.environ.get("KIOSK_DB", "kiosk.db"))
+    sink = make_sink(conn)
     last_pull = 0.0
     backup_day, backup_retry = None, 0.0
     while True:
@@ -56,7 +67,7 @@ def main() -> None:
         try:
             if run_once(conn, sink, do_pull, os.environ.get("KIOSK_ID", "gate-1")):
                 last_pull = time.monotonic()
-        except Exception:  # offline or Google hiccup: the outbox keeps everything, try again next round
+        except Exception:  # offline or the other end hiccuped: the outbox keeps everything, try again next round
             log.exception("sync round failed (%d still queued)", sync.pending(conn))
         time.sleep(PUSH_SECONDS)
 
