@@ -13,6 +13,7 @@ export default function PeoplePage() {
   const { data, loading, error, reload } = useLoad<Person[]>(api.listPeople, []);
   const [editing, setEditing] = useState<Person | null>(null);
   const [pin, setPin] = useState<{ name: string; pin: string } | null>(null);
+  const [choosing, setChoosing] = useState<Person | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   async function givePin(p: Person) {
     if (p.has_pin && !window.confirm(`${p.name}'s old PIN stops working. Make a new one?`)) return;
@@ -40,11 +41,33 @@ export default function PeoplePage() {
               <td><b>{p.name}</b><div className="subtle">{p.person_id}</div></td>
               <td>{ROLE[p.role]}{!p.active ? <span className="pill">Switched off</span> : !p.has_pin && <span className="pill warn">No PIN yet</span>}</td>
               <td className="hide-phone">{p.email}</td>
-              <td className="actions">{p.active && <button className="btn link" aria-label={`${p.has_pin ? "New PIN" : "Give a PIN"} for ${p.name}`} onClick={() => givePin(p)}>{p.has_pin ? "New PIN" : "Give a PIN"}</button>}{" "}<button className="btn link" onClick={() => setEditing(p)}>Edit</button></td>
+              <td className="actions">{p.active && (p.role === "student"
+                ? <button className="btn link" aria-label={`${p.has_pin ? "New PIN" : "Give a PIN"} for ${p.name}`} onClick={() => givePin(p)}>{p.has_pin ? "New PIN" : "Give a PIN"}</button>
+                : <button className="btn link" aria-label={`${p.has_pin ? "Change PIN" : "Choose a PIN"} for ${p.name}`} onClick={() => { setPin(null); setChoosing(p); }}>{p.has_pin ? "Change PIN" : "Choose a PIN"}</button>)}{" "}<button className="btn link" onClick={() => setEditing(p)}>Edit</button></td>
             </tr>))}</tbody>
         </table></div>)}
+      {choosing && <ChoosePin person={choosing} onClose={() => setChoosing(null)} onSaved={async () => { setChoosing(null); await reload(); }} />}
       {editing && <Editor person={editing} ids={data.map((p) => p.person_id)} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
     </div>
+  );
+}
+
+function ChoosePin({ person, onClose, onSaved }: { person: Person; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [pin, setPin] = useState("");
+  const [again, setAgain] = useState("");
+  const box = { className: "input", type: "password", inputMode: "numeric", autoComplete: "off", maxLength: 6, required: true } as const;
+  const digits = (v: string) => v.replace(/\D/g, "");
+  return (
+    <Dialog title={`${person.name}'s PIN`} save="Save PIN" onClose={onClose}
+      onSave={async () => {
+        if (pin.length !== 6) throw new Error("A PIN is 6 numbers.");
+        if (pin !== again) throw new Error("Those two PINs don't match.");
+        await api.choosePin(person.person_id, pin); await onSaved();
+      }}>
+      <p className="muted">{person.name} should type this themselves. It works at the kiosk in about 2 minutes{person.has_pin ? ", and the old PIN stops working" : ""}.</p>
+      <label className="field"><span>6-digit PIN</span><input {...box} value={pin} onChange={(e) => setPin(digits(e.target.value))} /></label>
+      <label className="field"><span>Same PIN again</span><input {...box} value={again} onChange={(e) => setAgain(digits(e.target.value))} /></label>
+    </Dialog>
   );
 }
 

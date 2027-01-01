@@ -43,6 +43,8 @@ export async function savePerson(p: Person, isNew: boolean): Promise<void> {
 
 /** Makes a new PIN and returns it, the only time it can be seen. */
 export const givePin = async (personId: string): Promise<string> => check(await supabase.rpc("lab_give_pin", { p_person_id: personId }));
+/** Staff pick their own 6 digits. */
+export const choosePin = async (personId: string, pin: string): Promise<void> => { check(await supabase.rpc("lab_choose_pin", { p_person_id: personId, p_pin: pin })); };
 
 export const listOpenAlerts = async (): Promise<Alert[]> =>
   check(await supabase.from("lab_alerts").select("*").in("status", ["open", "acknowledged"]).order("opened", { ascending: false }));
