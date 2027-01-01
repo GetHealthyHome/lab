@@ -336,7 +336,9 @@ def test_api_sounds_and_kinds(k, conn):
     with TestClient(create_app(k, buzzer=buzzer)) as c:
         assert c.post("/api/pin", json={"pin": "1357"}).json()["person"] == "Jordan"
         assert c.get("/api/session").json()["last_event"]["text"] == "Hi, Jordan"
+        assert c.get("/api/session").json()["last_event"]["welcome"] == {"name": "Jordan", "action": "out"}
         c.post("/api/code", json={"code": "T-0010"})
+        assert "welcome" not in c.get("/api/session").json()["last_event"]  # a tool tap ends it
         r = c.post("/api/code", json={"code": "B-2"})
         assert r.status_code == 409 and r.json()["kind"] == "wrong_battery" and r.json()["required"] == "DeWalt 20V Max"
         assert buzzer.played[-1] == "wrong_battery"

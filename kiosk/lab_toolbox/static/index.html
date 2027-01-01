@@ -192,6 +192,15 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 .field:empty::before { content:attr(data-ph); color:var(--text3); font:500 17px var(--sans); letter-spacing:0; }
 .list-btn { justify-content:space-between; text-align:left; gap:10px; padding:0 14px; font-size:15px; } .list-btn .lbl { flex:none; }
 .overdue { color:var(--red-t); }
+/* the welcome after a PIN: the little house waves and its speech bubble greets them (static/welcome.mp4 has no words) */
+#welcome { position:fixed; inset:0; z-index:5; background:#c9a57c; opacity:0; visibility:hidden; transition:opacity .25s, visibility .25s; }
+#welcome.on { opacity:1; visibility:visible; }
+#welcome video { width:100%; height:100%; object-fit:cover; object-position:left; display:block; }
+#hi { position:absolute; left:53%; right:16px; top:26%; padding:24px 14px; border-radius:26px; text-align:center; background:#fffdf7; color:#1d2a14; box-shadow:0 10px 30px rgba(60,35,10,.35); transform-origin:0 60%; }
+#welcome.on #hi { animation:pop .4s .25s cubic-bezier(.3,1.5,.6,1) both; }
+#hi::before { content:""; position:absolute; left:-20px; top:50%; border:12px solid transparent; border-right:22px solid #fffdf7; border-left:0; }
+#hi b { display:block; font-size:42px; line-height:1.1; font-weight:800; letter-spacing:-.02em; color:#2f7d1f; overflow-wrap:anywhere; } #hi span { display:block; margin-top:10px; font-size:34px; line-height:1.2; font-weight:700; }
+@keyframes pop { from { transform:scale(.3); opacity:0; } }
 @media (prefers-reduced-motion: reduce) { .radar i, .toright path, .field::after { animation:none; } .toright path { opacity:1; } }
 </style>
 </head>
@@ -203,6 +212,7 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
   <div id="hact"></div>
 </header>
 <main id="main"></main></div>
+<div id="welcome"><video src="/static/welcome.mp4" muted playsinline preload="auto"></video><div id="hi"></div></div>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -266,12 +276,23 @@ function lamp() {  // the little status line under the name: service down beats 
 
 // ---------- feedback: color + words on screen; the Pi's buzzer plays the sound ----------
 function feedback(ev) {
+  welcome(ev.welcome);  // anything else that happens, such as a sticker tap, ends it
   const kind = ev.ok ? "ok" : ev.kind === "wrong_battery" ? "warn" : "bad";
   ui.msg = {kind, text: ev.text || ev.reason, ev, at: Date.now()};
   if (!ev.ok) ui.pin = "";
   if (ev.kind === "locked") ui.locked = {until: ev.until, text: ev.text || ev.reason, at: Date.now()};
   flash(kind);
 }
+function welcome(w) {
+  clearTimeout(ui.hiTimer);
+  $("welcome").classList.toggle("on", !!w);
+  const v = $("welcome").firstElementChild;
+  if (!w) return v.pause();
+  $("hi").innerHTML = `<b>Hi, ${esc(w.name)}!</b><span>${w.action === "in" ? "Let's check your<br>tools back in." : "Ready to check out<br>some tools?"}</span>`;
+  v.currentTime = 0; v.play().catch(() => {});
+  ui.hiTimer = setTimeout(welcome, 3200);
+}
+$("welcome").addEventListener("click", e => { e.stopPropagation(); welcome(); });  // tap to skip
 function flash(kind) {
   const app = $("app"); app.className = ""; void app.offsetWidth; app.className = "f-" + kind;
   clearTimeout(flashTimer);
