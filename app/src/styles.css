@@ -198,3 +198,13 @@ button.tile, a.tile { text-align: left; text-decoration: none; color: inherit; }
 .check input { width: 20px; height: 20px; flex: none; }
 @media (max-width: 600px) { .table .photocell { display: none; } .table .actions { white-space: normal; } .table th, .table td { padding: 8px; } .toolgrid { grid-template-columns: 1fr 1fr; } .hide-phone { display: none; } .toolcard .itemphoto, .toolcard .nophoto { height: 96px; } }
 .plain-card { border: 1px solid var(--border); margin: 0; min-width: 0; }
+
+/* How it works */
+.help { max-width: 980px; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.flow li { display: grid; gap: 4px; align-content: start; }
+.flow .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; }
+.help details { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 6px; }
+.help summary { padding: 12px 14px; font-weight: 600; cursor: pointer; }
+.help .answer { padding: 0 14px 14px; max-width: 70ch; }
+.help .answer ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
