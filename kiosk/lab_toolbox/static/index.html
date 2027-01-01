@@ -141,6 +141,13 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 .core { position:relative; width:108px; height:108px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
         background:var(--well); border:2px solid var(--c); box-shadow:0 0 30px color-mix(in srgb, var(--c) 40%, transparent); color:var(--text); }
 .core .ms { font-size:44px; color:var(--c); } .core .lbl { color:var(--text); }
+/* the reader sits just right of the screen, so the prompt is an arrow that runs off that edge, not something to press */
+.toright { align-self:stretch; margin:auto 0; flex:none; display:flex; align-items:center; justify-content:flex-end; gap:20px; color:var(--green); }
+.toright b { font-size:34px; line-height:1.05; color:var(--text); text-align:right; }
+.toright svg { height:124px; fill:none; stroke:currentColor; stroke-width:15; stroke-linecap:round; stroke-linejoin:round; }
+.toright path { opacity:.2; animation:run 1.5s linear infinite; }
+.toright path:nth-child(2) { animation-delay:.25s; } .toright path:nth-child(3) { animation-delay:.5s; }
+@keyframes run { 0%, 60%, 100% { opacity:.2; } 20%, 40% { opacity:1; } }
 .nfc .foot { display:flex; align-items:center; gap:7px; margin-bottom:4px; }
 .nfc .foot::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); }
 .nfc .foot.low { color:var(--amber-t); } .nfc .foot.low::before { background:var(--amber); }
@@ -185,7 +192,7 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 .field:empty::before { content:attr(data-ph); color:var(--text3); font:500 17px var(--sans); letter-spacing:0; }
 .list-btn { justify-content:space-between; text-align:left; gap:10px; padding:0 14px; font-size:15px; } .list-btn .lbl { flex:none; }
 .overdue { color:var(--red-t); }
-@media (prefers-reduced-motion: reduce) { .radar i, .field::after { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .radar i, .toright path, .field::after { animation:none; } .toright path { opacity:1; } }
 </style>
 </head>
 <body>
@@ -314,6 +321,8 @@ function pinView(mode) {
   </div>`];
 }
 
+const TAP_RIGHT = `<div class="toright"><b>Tap<br>here</b><svg viewBox="0 0 190 124" aria-hidden="true"><path d="M12 12l48 50-48 50"/><path d="M70 12l48 50-48 50"/><path d="M128 12l48 50-48 50"/></svg></div>`;
+
 // What the big card on the scan screen says: fresh feedback first, then anything the session still needs, then the plain instruction.
 function prompt(s) {
   const out = s.action === "out", m = fresh(6000), ev = m?.ev || {};
@@ -328,7 +337,7 @@ function prompt(s) {
   if (kit) return {tone: "", icon: "contactless", pill: "Kit check", title: kit.name, kit,
     sub: kit.mode === "verified" ? "Tap each piece on the reader, then confirm." : "Tap any piece that is NOT back, then confirm."};
   if (st.qr) return {tone: "", icon: "qr_code_scanner", pill: "Step 2 of 3", title: "Hold the QR label up to the camera", sub: "The camera reads printed labels for one minute."};
-  return {tone: "", icon: "contactless", pill: "Step 2 of 3", title: out ? "Tap each tool on the reader" : "Tap each tool you're returning", sub: "Hold the tool's NFC sticker flat against the reader."};
+  return {tone: "", icon: "contactless", pill: "Step 2 of 3", title: out ? "Tap each tool on the reader" : "Tap each tool you're returning", sub: "Hold its sticker flat on the spot just right of this screen."};
 }
 
 function sessionView(s) {
@@ -351,7 +360,7 @@ function sessionView(s) {
     <section class="card nfc ${p.tone}">
       <span class="pill ${p.tone === "ok" ? "" : p.tone === "bad" ? "pr" : p.tone === "warn" ? "pa" : "pb"}">${esc(p.pill)}</span>
       <h2>${esc(p.title)}</h2><p class="sub">${esc(p.sub)}</p>
-      ${kitPanel || p.photo || `<div class="radar">${p.tone ? "" : "<i></i><i></i><i></i>"}<div class="core">${ic(p.icon)}${p.icon === "contactless" ? `<span class="lbl">Tap here</span>` : ""}</div></div>`}
+      ${kitPanel || p.photo || (p.icon === "contactless" ? TAP_RIGHT : `<div class="radar">${p.tone ? "" : "<i></i><i></i><i></i>"}<div class="core">${ic(p.icon)}</div></div>`)}
       <div class="lbl foot" id="foot">${st.qr ? "QR camera on" : "NFC reader active"} · <span id="secs"></span></div>
       <div class="prog"><div id="fill"></div></div>
     </section></div>
@@ -455,8 +464,8 @@ function instPage() {
     if (t) return ["", `<div class="ph">${b}<div class="grow"><h2 class="cut">${esc(t.name)}</h2><p class="sub cut">${esc(label(t))}</p></div></div>
       <div class="row grow center" style="gap:16px">
         ${photo(t.asset_id, "width:300px;height:100%") || `<div class="well empty" style="flex:none;width:300px;height:100%">${ic("photo_camera")}No photo yet</div>`}
-        <section class="card nfc grow" style="height:100%"><h2>Tap the new sticker</h2><p class="sub">Hold it flat on the reader.</p>
-          <div class="radar"><i></i><i></i><i></i><div class="core">${ic("contactless")}<span class="lbl">Tap here</span></div></div></section></div>${fresh(6000)?.kind === "bad" ? msgBar("") : ""}`];
+        <section class="card nfc grow" style="height:100%"><h2>Tap the new sticker</h2><p class="sub">Hold it flat on the spot just right of this screen.</p>
+          ${TAP_RIGHT}</section></div>${fresh(6000)?.kind === "bad" ? msgBar("") : ""}`];
     return ["", `<div class="ph">${b}<div class="grow">${msgBar(`${plural(n, "tool")} still ${n === 1 ? "needs" : "need"} a sticker. Pick one.`)}</div></div>
       <div class="col grow scroll" style="gap:8px">${(p.results || []).map(t => `<button class="list-btn" style="flex:none;min-height:60px;justify-content:flex-start" data-act="itag" data-arg="${esc(t.asset_id)}">
         ${thumb(t.asset_id) || `<div class="it in">${ic("build")}</div>`}<span class="grow"><div class="cut">${esc(t.name)}</div><div class="lbl cut">${esc(label(t))}</div></span></button>`).join("")
