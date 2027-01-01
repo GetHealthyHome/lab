@@ -4,7 +4,7 @@ import { ErrorBanner } from "../components/Banner";
 import Dialog from "../components/Dialog";
 import ToolPhoto from "../components/ToolPhoto";
 import * as api from "../lib/api";
-import { nextAssetId } from "../lib/format";
+import { fmtDateTime, nextAssetId } from "../lib/format";
 import { shrinkPhoto, usePhotoUrls } from "../lib/photos";
 import type { Tool, ToolState } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
@@ -19,6 +19,25 @@ const SHOW = {
   retired: ["Retired", (t: Tool) => t.status === "retired"],
 } as const;
 
+const COLUMNS: [string, (t: Tool) => string | null][] = [
+  ["Code", (t) => t.code], ["Asset number", (t) => t.asset_id], ["Name", (t) => t.name], ["Brand", (t) => t.brand], ["Model", (t) => t.model],
+  ["Serial number", (t) => t.serial], ["Category", (t) => t.category], ["Where it lives", (t) => t.spot_id], ["Status", (t) => STATE[t.state][0]],
+  ["Who has it", (t) => t.holder], ["Due back", (t) => fmtDateTime(t.due_at)], ["Tag linked", (t) => (t.nfc_uid ? "Yes" : "No")], ["Notes", (t) => t.notes],
+];
+/** The tool list as a spreadsheet file, header row first. */
+export function toolsCsv(tools: Tool[]): string {
+  const cell = (v: string | null) => {
+    const s = /^[=+@\t\r]/.test(v ?? "") ? `'${v}` : v ?? ""; // Excel would run it as a formula
+    return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  return [COLUMNS.map(([h]) => h), ...tools.map((t) => COLUMNS.map(([, get]) => cell(get(t))))].map((r) => r.join(",")).join("\r\n");
+}
+function download(tools: Tool[]) {
+  const url = URL.createObjectURL(new Blob(["\ufeff" + toolsCsv(tools)], { type: "text/csv" })); // the mark tells Excel it's UTF-8
+  Object.assign(document.createElement("a"), { href: url, download: `lab-tools-${new Date().toLocaleDateString("en-CA")}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export default function ToolsPage() {
   const { data, loading, error, reload } = useLoad<Tool[]>(api.listTools, []);
   const [params, setParams] = useSearchParams();
@@ -27,7 +46,7 @@ export default function ToolsPage() {
   const [editing, setEditing] = useState<Tool | "new" | null>(null);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return data.filter((x) => SHOW[show][1](x) && (!t || [x.name, x.brand, x.model, x.serial, x.asset_id, x.category].some((s) => s?.toLowerCase().includes(t))));
+    return data.filter((x) => SHOW[show][1](x) && (!t || [x.name, x.brand, x.model, x.serial, x.asset_id, x.code, x.category].some((s) => s?.toLowerCase().includes(t))));
   }, [data, q, show]);
   const photos = usePhotoUrls(shown.map((t) => t.photo_path));
 
@@ -35,10 +54,11 @@ export default function ToolsPage() {
     <div className="stack">
       <div className="pagehead">
         <div><h1>Tools</h1><p className="muted">{data.filter((t) => t.status !== "retired").length} tools. Tags are linked at the kiosk: pick the tool there, then tap its sticker.</p></div>
-        <button className="btn primary" onClick={() => setEditing("new")}>Add a tool</button>
+        <div className="row wrap"><button className="btn" onClick={() => download(shown)} disabled={shown.length === 0}>Export this list</button>
+          <button className="btn primary" onClick={() => setEditing("new")}>Add a tool</button></div>
       </div>
       <div className="toolbar">
-        <input className="input search" type="search" aria-label="Search tools" placeholder="Name, brand, model or serial" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input search" type="search" aria-label="Search tools" placeholder="Name, code, brand, model or serial" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="select" aria-label="Show" value={show} onChange={(e) => setParams(e.target.value === "all" ? {} : { show: e.target.value }, { replace: true })}>
           {Object.entries(SHOW).map(([k, [label, test]]) => <option key={k} value={k}>{label} ({data.filter(test).length})</option>)}
         </select>
@@ -51,7 +71,7 @@ export default function ToolsPage() {
             return (
               <button key={t.asset_id} className="toolcard" onClick={() => setEditing(t)}>
                 {url ? <ToolPhoto url={url} name={t.name} /> : <span className="nophoto">{t.photo_error ? "Picture couldn't be copied" : t.photo_source_url ? "Picture on its way" : "No photo"}</span>}
-                <b>{t.name}</b>
+                <b>{t.name} <span className="pill code">{t.code}</span></b>
                 <span className="subtle">{[t.brand, t.model].filter(Boolean).join(" ") || "No model"}<br />{t.serial ? `SN ${t.serial}` : "No serial"} · {t.asset_id}</span>
                 <span className="row wrap"><span className={`pill ${STATE[t.state][1]}`}>{STATE[t.state][0]}</span>
                   {t.status !== "retired" && !t.nfc_uid && <span className="pill warn">Needs a tag</span>}</span>
@@ -89,6 +109,7 @@ function ToolEditor({ tool, all, photoUrl, onClose, onSaved }: { tool: Tool | nu
   return (
     <Dialog title={tool ? tool.name : "Add a tool"} onSave={save} onClose={onClose}>
       {photoUrl && <ToolPhoto url={photoUrl} name={tool!.name} size="lg" />}
+      {tool && <p>Short code <b className="pill code">{tool.code}</b> <span className="subtle">for labels and notes</span></p>}
       {field("name", "Name", { required: true })}
       <div className="grid2">{field("brand", "Brand")}{field("model", "Model number")}</div>
       <div className="grid2">{field("serial", "Serial number", { className: "input code" })}

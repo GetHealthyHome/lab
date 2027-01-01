@@ -49,7 +49,7 @@ function SettingsForm({ value, admin, onSaved }: { value: Record<string, string>
     if (bad) return setMsg({ bad });
     try {
       await api.saveSettings(Object.fromEntries(Object.entries(s).filter(([k, v]) => v !== value[k])));
-      setMsg({ ok: "Saved. The kiosk picks up changes within about ten minutes." });
+      setMsg({ ok: "Saved. The kiosk picks up changes within about 2 minutes." });
       await onSaved();
     } catch (err) { setMsg({ bad: (err as Error).message }); }
   }

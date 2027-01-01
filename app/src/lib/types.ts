@@ -3,6 +3,8 @@ export type ToolState = "available" | "out" | "missing" | "quarantined" | "retir
 /** One tool, from lab_v_tools. */
 export interface Tool {
   asset_id: string;
+  /** Three characters for labels and notes, such as K7M. */
+  code: string;
   qr_code: string | null;
   name: string;
   category: string | null;
@@ -31,6 +33,7 @@ export interface Person {
   email: string | null;
   role: "student" | "instructor" | "supervisor";
   active: boolean;
+  has_pin?: boolean;
 }
 export interface Alert {
   alert_id: string;

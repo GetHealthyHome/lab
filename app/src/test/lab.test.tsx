@@ -12,12 +12,13 @@ vi.mock("../lib/api", () => ({
 }));
 import App from "../App";
 import * as api from "../lib/api";
+import { toolsCsv } from "../pages/ToolsPage";
 import { nextAssetId, nextPersonId } from "../lib/format";
 import type { Tool } from "../lib/types";
 import { settingsProblem } from "../pages/SettingsPage";
 
 const tool = (id: string, more: Partial<Tool> = {}): Tool => ({
-  asset_id: id, qr_code: null, name: `Tool ${id}`, category: null, brand: null, model: null, serial: null, spot_id: null, status: "available", notes: null,
+  asset_id: id, code: "K7M", qr_code: null, name: `Tool ${id}`, category: null, brand: null, model: null, serial: null, spot_id: null, status: "available", notes: null,
   nfc_uid: "04AA" + id, photo_path: null, photo_source_url: null, photo_error: null, state: "available", txn_id: null, holder_id: null, holder: null,
   out_since: null, due_at: null, overdue: false, ...more });
 const TOOLS = [
@@ -76,6 +77,13 @@ describe("the app", () => {
     for (const a of help.querySelectorAll("a")) expect(menu).toContain(a.getAttribute("href"));
     expect(screen.getByText("How do I add a student?")).toBeTruthy();
   });
+});
+
+it("exports the tool list with a header row", () => {
+  const [head, row] = toolsCsv([tool("HHA-001", { name: 'Level, 24"', notes: "=1+1" })]).split("\r\n");
+  expect(head).toMatch(/^Code,Asset number,Name,Brand,/);
+  expect(row).toMatch(/^K7M,HHA-001,"Level, 24""",/);
+  expect(row).toMatch(/,'=1\+1$/);
 });
 
 it("numbers the next tool after the highest one in use", () => {

@@ -12,22 +12,35 @@ const BLANK: Person = { person_id: "", id_code: null, name: "", email: null, rol
 export default function PeoplePage() {
   const { data, loading, error, reload } = useLoad<Person[]>(api.listPeople, []);
   const [editing, setEditing] = useState<Person | null>(null);
+  const [pin, setPin] = useState<{ name: string; pin: string } | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  async function givePin(p: Person) {
+    if (p.has_pin && !window.confirm(`${p.name}'s old PIN stops working. Make a new one?`)) return;
+    setPin(null);
+    setPinError(null);
+    try { setPin({ name: p.name, pin: await api.givePin(p.person_id) }); await reload(); } catch (e) { setPinError((e as Error).message); }
+  }
   return (
     <div className="stack">
       <div className="pagehead">
-        <div><h1>Students &amp; staff</h1><p className="muted">Who can check tools out at the kiosk. An instructor gives each person their PIN there. This doesn't let anyone into this app.</p></div>
+        <div><h1>Students &amp; staff</h1><p className="muted">Who can check tools out at the kiosk. Each person needs a PIN. This doesn't let anyone into this app.</p></div>
         <button className="btn primary" onClick={() => setEditing(BLANK)}>Add a person</button>
       </div>
-      <ErrorBanner error={error} />
+      <ErrorBanner error={error ?? pinError} />
+      {pin && <section className="card stack tight" role="status" aria-label="New PIN">
+        <h2>{pin.name}'s PIN</h2><div className="keybox code">{pin.pin}</div>
+        <p className="muted">Write it down now, because it won't be shown again. It works at the kiosk in about 2 minutes.</p>
+        <div><button className="btn small" onClick={() => setPin(null)}>I've written it down</button></div>
+      </section>}
       {loading && data.length === 0 ? <p className="muted">Loading…</p> : data.length === 0 ? <div className="empty"><b>Nobody yet</b></div> : (
         <div className="tablewrap"><table className="table">
           <thead><tr><th>Name</th><th>At the kiosk</th><th className="hide-phone">Email</th><th /></tr></thead>
           <tbody>{data.map((p) => (
             <tr key={p.person_id} className={p.active ? "" : "inactive"}>
               <td><b>{p.name}</b><div className="subtle">{p.person_id}</div></td>
-              <td>{ROLE[p.role]}{!p.active && <span className="pill">Switched off</span>}</td>
+              <td>{ROLE[p.role]}{!p.active ? <span className="pill">Switched off</span> : !p.has_pin && <span className="pill warn">No PIN yet</span>}</td>
               <td className="hide-phone">{p.email}</td>
-              <td className="actions"><button className="btn link" onClick={() => setEditing(p)}>Edit</button></td>
+              <td className="actions">{p.active && <button className="btn link" aria-label={`${p.has_pin ? "New PIN" : "Give a PIN"} for ${p.name}`} onClick={() => givePin(p)}>{p.has_pin ? "New PIN" : "Give a PIN"}</button>}{" "}<button className="btn link" onClick={() => setEditing(p)}>Edit</button></td>
             </tr>))}</tbody>
         </table></div>)}
       {editing && <Editor person={editing} ids={data.map((p) => p.person_id)} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
