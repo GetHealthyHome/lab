@@ -145,9 +145,9 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 .toright { align-self:stretch; margin:auto 0; flex:none; display:flex; align-items:center; justify-content:flex-end; gap:20px; color:var(--green); }
 .toright b { font-size:34px; line-height:1.05; color:var(--text); text-align:right; }
 .toright svg { height:124px; fill:none; stroke:currentColor; stroke-width:15; stroke-linecap:round; stroke-linejoin:round; }
-.toright path { opacity:.2; animation:run 1.5s linear infinite; }
+.toright path { opacity:.35; animation:run 1.5s linear infinite; }
 .toright path:nth-child(2) { animation-delay:.25s; } .toright path:nth-child(3) { animation-delay:.5s; }
-@keyframes run { 0%, 60%, 100% { opacity:.2; } 20%, 40% { opacity:1; } }
+@keyframes run { 0%, 60%, 100% { opacity:.35; } 20%, 40% { opacity:1; } }
 .nfc .foot { display:flex; align-items:center; gap:7px; margin-bottom:4px; }
 .nfc .foot::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--green); }
 .nfc .foot.low { color:var(--amber-t); } .nfc .foot.low::before { background:var(--amber); }
@@ -321,12 +321,14 @@ function pinView(mode) {
   </div>`];
 }
 
+const TAP_HOW = "Hold each tool's sticker flat on the spot just right of this screen.";
 const TAP_RIGHT = `<div class="toright"><b>Tap<br>here</b><svg viewBox="0 0 190 124" aria-hidden="true"><path d="M12 12l48 50-48 50"/><path d="M70 12l48 50-48 50"/><path d="M128 12l48 50-48 50"/></svg></div>`;
 
 // What the big card on the scan screen says: fresh feedback first, then anything the session still needs, then the plain instruction.
 function prompt(s) {
   const out = s.action === "out", m = fresh(6000), ev = m?.ev || {};
   if (ev.kind === "wrong_battery") return {tone: "warn", icon: "battery_alert", pill: "Wrong battery", title: "Wrong battery", sub: `Needs ${ev.required}. You tapped ${ev.scanned}.`};
+  if (m?.kind === "ok" && !s.items.length) return {tone: "", icon: "contactless", pill: "Step 2 of 3", title: m.text, sub: TAP_HOW};  // just signed in: say hi and show where to tap
   if (m) return {tone: m.kind, icon: MSG_ICON[m.kind], pill: m.kind === "ok" ? "Got it" : m.kind === "warn" ? "Heads up" : "Not added", title: m.text, sub: m.kind === "ok" ? "Tap the next tool, or tap Done." : "", photo: m.kind === "ok" && photo(ev.asset_id)};
   const need = s.items.find(i => i.needs_battery && !i.battery);
   if (need) { const opt = s.battery_options?.[need.asset_id] || {available: []};
@@ -337,7 +339,7 @@ function prompt(s) {
   if (kit) return {tone: "", icon: "contactless", pill: "Kit check", title: kit.name, kit,
     sub: kit.mode === "verified" ? "Tap each piece on the reader, then confirm." : "Tap any piece that is NOT back, then confirm."};
   if (st.qr) return {tone: "", icon: "qr_code_scanner", pill: "Step 2 of 3", title: "Hold the QR label up to the camera", sub: "The camera reads printed labels for one minute."};
-  return {tone: "", icon: "contactless", pill: "Step 2 of 3", title: out ? "Tap each tool on the reader" : "Tap each tool you're returning", sub: "Hold its sticker flat on the spot just right of this screen."};
+  return {tone: "", icon: "contactless", pill: "Step 2 of 3", title: out ? "Tap each tool on the reader" : "Tap each tool you're returning", sub: TAP_HOW};
 }
 
 function sessionView(s) {
