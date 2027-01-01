@@ -59,7 +59,7 @@ def test_screen_dims_after_closing_until_someone_touches_it(conn, clock, tmp_pat
     from datetime import datetime
 
     from lab_toolbox import loans
-    from lab_toolbox.app import DIM_AFTER_SECONDS, dim_tick
+    from lab_toolbox.app import DIM_AFTER_SECONDS, OFF_AFTER_SECONDS, dim_tick
     from lab_toolbox.hardware import Backlight
 
     night, day = datetime(2026, 1, 5, 23, 0).astimezone(), datetime(2026, 1, 5, 12, 0).astimezone()
@@ -83,16 +83,27 @@ def test_screen_dims_after_closing_until_someone_touches_it(conn, clock, tmp_pat
         dim_tick(app, night, t0 + DIM_AFTER_SECONDS - 1)
         assert level() == "255"  # someone was here a moment ago (and the first tick always sets the level)
         dim_tick(app, day, t0 + DIM_AFTER_SECONDS)
-        assert level() == "255"  # never during opening hours
+        assert level() == "255"  # not this soon during opening hours
         dim_tick(app, night, t0 + DIM_AFTER_SECONDS)
         assert level() == "25"
         c.post("/api/wake")  # a touch
         dim_tick(app, night, app.state.last_touch + 1)
         assert level() == "255"
+        dim_tick(app, day, app.state.last_touch + OFF_AFTER_SECONDS - 1)
+        assert level() == "255"
+        dim_tick(app, day, app.state.last_touch + OFF_AFTER_SECONDS)
+        assert level() == "0"  # 30 unused minutes: dark at any hour
+        assert c.get("/api/session").json()["asleep"] is False
+        app.state.last_touch -= OFF_AFTER_SECONDS
+        assert c.get("/api/session").json()["asleep"] is True
+        c.post("/api/wake")
+        assert c.get("/api/session").json()["asleep"] is False and level() != "0"  # lit by the tap itself
         pin_login(c, conn)
         dim_tick(app, night, app.state.last_touch + DIM_AFTER_SECONDS)
         assert level() == "255"  # a session in progress keeps it bright
-    Backlight(str(tmp_path / "none")).dim(True)  # a screen with no backlight file: nothing to do, no error
+        dim_tick(app, day, app.state.last_touch + OFF_AFTER_SECONDS)
+        assert level() == "255"
+    Backlight(str(tmp_path / "none")).set(10)  # a screen with no backlight file: nothing to do, no error
 
 
 def test_amp_board_plays_every_sound(conn, clock, monkeypatch):

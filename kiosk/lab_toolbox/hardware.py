@@ -94,16 +94,16 @@ class Backlight:
 
     def __init__(self, root: str = "/sys/class/backlight"):
         self.dirs = sorted(Path(root).glob("*"))
-        self.dimmed = None  # unknown: a restart during the night may find the screen already dim
+        self.percent = None  # unknown: a restart may find the screen already dim or off
 
-    def dim(self, on: bool) -> None:
-        if on == self.dimmed:
+    def set(self, percent: int) -> None:
+        if percent == self.percent:
             return
-        self.dimmed = on
+        self.percent = percent
         for d in self.dirs:
             try:
                 full = int((d / "max_brightness").read_text())
-                (d / "brightness").write_text(str(max(1, full // 10) if on else full))
+                (d / "brightness").write_text(str(max(1 if percent else 0, full * percent // 100)))
             except (OSError, ValueError):  # no permission (udev rule missing): never take the kiosk down over it
                 log.warning("cannot set the backlight at %s", d, exc_info=True)
 

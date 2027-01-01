@@ -25,6 +25,7 @@ from .sessions import Kiosk, Rejected, kits_view
 log = logging.getLogger(__name__)
 QR_SECONDS = 60  # how long "Scan QR code instead" keeps the camera reading labels
 DIM_AFTER_SECONDS = 300  # after closing time the screen dims once nobody has touched or scanned for this long
+OFF_AFTER_SECONDS = 1800  # at any hour the screen goes dark after this long, so the picture doesn't burn in
 STATIC = Path(__file__).parent / "static"
 
 
@@ -148,8 +149,9 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
 
     @app.post("/api/wake")
     async def wake(request: Request):
-        """The screen calls this on every touch, so a dimmed screen brightens."""
+        """The screen calls this on every touch, so a dim or dark screen brightens."""
         request.app.state.last_touch = time.monotonic()
+        dim_tick(request.app, datetime.now(timezone.utc), time.monotonic())  # now, not at the next one-second tick
         return {}
 
     @app.get("/")
@@ -177,6 +179,7 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
             "auto_saved": request.app.state.last_saved,
             # latest camera scan result, so the screen can flash green or red; `seq` changes on each one
             "last_event": request.app.state.last_event,
+            "asleep": asleep(request.app, time.monotonic()),  # the page goes black, for screens with no backlight control
             "qr": request.app.state.qr_until > time.monotonic(),  # camera reading printed labels right now
         }
 
@@ -345,7 +348,7 @@ def handle_code(app: FastAPI, code: str) -> dict:
 
 def sounded(app: FastAPI, act) -> dict:
     """Run one kiosk action with the PRD's feedback: a sound plus an event (`kind` picks the look)."""
-    app.state.last_touch = time.monotonic()  # a code held up to the camera wakes a dimmed screen too
+    app.state.last_touch = time.monotonic()  # a code held up to the camera wakes the screen too
     seq = (app.state.last_event or {"seq": 0})["seq"] + 1
     try:
         result = act()
@@ -430,11 +433,15 @@ async def _idle_loop(app: FastAPI):
             log.exception("screen dimming failed")
 
 
+def asleep(app: FastAPI, mono: float) -> bool:
+    return app.state.kiosk.session is None and mono - app.state.last_touch >= OFF_AFTER_SECONDS
+
+
 def dim_tick(app: FastAPI, now: datetime, mono: float) -> None:
-    """Issue #29: dim after closing time when nobody is using the kiosk; any touch or scan brightens it again."""
+    """Dark after 30 unused minutes, dim sooner than that after closing time (issue #29); any touch or scan brightens it."""
     kiosk = app.state.kiosk
     busy = kiosk.session is not None or mono - app.state.last_touch < DIM_AFTER_SECONDS
-    app.state.backlight.dim(not busy and loans.closed(kiosk.conn, now))
+    app.state.backlight.set(0 if asleep(app, mono) else 10 if not busy and loans.closed(kiosk.conn, now) else 100)
 
 
 app = create_app()
