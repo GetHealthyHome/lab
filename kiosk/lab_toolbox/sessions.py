@@ -532,11 +532,11 @@ class Kiosk:
             self.link_for = dict(tool)
             return {"link": tool["name"], "waiting": True}
         uid = uid.strip()
-        self.link_for = None
         clash = self.conn.execute("SELECT name FROM tools WHERE (nfc_uid = ? OR qr_code = ?) AND asset_id != ?",
                                   (uid, uid, tool["asset_id"])).fetchone()
         if clash:
-            raise Rejected(f"That sticker already belongs to {clash['name']}")
+            raise Rejected(f"That sticker already belongs to {clash['name']}. Tap a new one.")  # still waiting for one
+        self.link_for = None
         with tx(self.conn):
             self.conn.execute("UPDATE tools SET nfc_uid = ? WHERE asset_id = ?", (uid, tool["asset_id"]))
             enqueue(self.conn, "tool", {"asset_id": tool["asset_id"], "nfc_uid": uid})

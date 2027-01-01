@@ -92,6 +92,8 @@ button.ghost { background:transparent; border-color:transparent; color:var(--tex
 .it.solid { background:var(--amber); color:#000; }
 .av { width:30px; height:30px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--blue); color:#fff; font-size:12px; font-weight:800; }
 .thumb { width:44px; height:44px; object-fit:cover; border-radius:10px; flex:none; background:#fff; }
+.photo { object-fit:contain; border-radius:16px; background:#fff; }
+.nfc .photo { flex:1; min-height:0; width:100%; margin:8px 0; }
 .msg { --c:var(--blue-t); flex:none; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 14px; border-radius:14px; font-size:16px; font-weight:600;
        background:color-mix(in srgb, var(--c) 12%, var(--tray)); border:1px solid color-mix(in srgb, var(--c) 35%, transparent); }
 .msg .ms { color:var(--c); } .msg.ok { --c:var(--green-t); } .msg.bad { --c:var(--red-t); } .msg.warn { --c:var(--amber-t); }
@@ -212,6 +214,7 @@ const NOTES = ["Inspected, no damage", "Repaired", "Damage is cosmetic only"];
 
 let photos = {};  // asset_id -> version, for tools with a photo on this Pi
 const thumb = (id, style = "") => photos[id] ? `<img class="thumb" style="${style}" src="/api/tools/${encodeURIComponent(id)}/photo?v=${photos[id]}" alt="">` : "";
+const photo = (id, style = "") => photos[id] ? thumb(id, style).replace('class="thumb"', 'class="photo"') : "";  // whole tool, not cropped
 const loadPhotos = () => call("GET", "/api/photos").then(p => { photos = p; render(); }).catch(() => {});
 let st = null, up = true, lastSeq = null, lastHtml = "", lastAct = "", flashTimer, lastTap = Date.now();
 const ui = { pin: "", msg: null, summary: null, locked: null, report: null, inst: null, seenSaved: undefined, cancelArm: 0 };
@@ -242,6 +245,8 @@ async function poll() {
   else if (saved && saved.session_id !== ui.seenSaved) { ui.seenSaved = saved.session_id; if (saved.items.length) showSummary(saved); }
   if (st.session) { ui.summary = null; ui.locked = null; }
   if (!st.session && !st.instructor) ui.inst = null;
+  if (ui.inst?.tool && st.link_for) ui.inst.waiting = true;
+  else if (ui.inst?.page === "tag" && ui.inst.tool && ui.inst.waiting) { ui.inst = {page: "tag", q: ""}; search().catch(() => {}); }  // linked: next tool
   render(); tick();
 }
 
@@ -313,7 +318,7 @@ function pinView(mode) {
 function prompt(s) {
   const out = s.action === "out", m = fresh(6000), ev = m?.ev || {};
   if (ev.kind === "wrong_battery") return {tone: "warn", icon: "battery_alert", pill: "Wrong battery", title: "Wrong battery", sub: `Needs ${ev.required}. You tapped ${ev.scanned}.`};
-  if (m) return {tone: m.kind, icon: MSG_ICON[m.kind], pill: m.kind === "ok" ? "Got it" : m.kind === "warn" ? "Heads up" : "Not added", title: m.text, sub: m.kind === "ok" ? "Tap the next tool, or tap Done." : ""};
+  if (m) return {tone: m.kind, icon: MSG_ICON[m.kind], pill: m.kind === "ok" ? "Got it" : m.kind === "warn" ? "Heads up" : "Not added", title: m.text, sub: m.kind === "ok" ? "Tap the next tool, or tap Done." : "", photo: m.kind === "ok" && photo(ev.asset_id)};
   const need = s.items.find(i => i.needs_battery && !i.battery);
   if (need) { const opt = s.battery_options?.[need.asset_id] || {available: []};
     return {tone: "warn", icon: "battery_alert", pill: "Battery needed", title: `Now tap a ${opt.group || ""} battery`,
@@ -346,7 +351,7 @@ function sessionView(s) {
     <section class="card nfc ${p.tone}">
       <span class="pill ${p.tone === "ok" ? "" : p.tone === "bad" ? "pr" : p.tone === "warn" ? "pa" : "pb"}">${esc(p.pill)}</span>
       <h2>${esc(p.title)}</h2><p class="sub">${esc(p.sub)}</p>
-      ${kitPanel || `<div class="radar">${p.tone ? "" : "<i></i><i></i><i></i>"}<div class="core">${ic(p.icon)}${p.icon === "contactless" ? `<span class="lbl">Tap here</span>` : ""}</div></div>`}
+      ${kitPanel || p.photo || `<div class="radar">${p.tone ? "" : "<i></i><i></i><i></i>"}<div class="core">${ic(p.icon)}${p.icon === "contactless" ? `<span class="lbl">Tap here</span>` : ""}</div></div>`}
       <div class="lbl foot" id="foot">${st.qr ? "QR camera on" : "NFC reader active"} · <span id="secs"></span></div>
       <div class="prog"><div id="fill"></div></div>
     </section></div>
@@ -417,9 +422,10 @@ function reportView(s) {
 function instHome() {
   const tile = (act, arg, icon, tone, label, sub) => `<button class="tile v" data-act="${act}" data-arg="${arg}"><div class="it ${tone}">${ic(icon)}</div><div>${label}<small>${sub}</small></div></button>`;
   return ["help", `${st.link_for ? `<div class="msg">${ic("nfc")}<span>Tap the new sticker for the ${esc(st.link_for)} on the reader now.</span></div>` : msgBar("Instructor mode. Pick a job.")}
-    <div class="tiles c3">${tile("ipage", "start", "person", "", "Start for a student", "Forgot their PIN")}
+    <div class="tiles c4">${tile("ipage", "start", "person", "", "Start for a student", "Forgot their PIN")}
       ${tile("ipage", "givepin", "key", "", "Give a PIN", "New or forgotten PIN")}
-      ${tile("ipage", "photo", "photo_camera", "", "Tool photos &amp; stickers", "Photo or NFC sticker")}
+      ${tile("ipage", "tag", "nfc", "ig", "Tag new tools", "Tools with no sticker yet")}
+      ${tile("ipage", "photo", "photo_camera", "", "Tool photos &amp; stickers", "Retake or replace")}
       ${tile("ipage", "loans", "history", "", "Loans &amp; due times", "Move a due time")}
       ${tile("ipage", "quarantine", "lock_open", "ia", "Release a locked tool", "After you inspect it")}
       ${tile("logout", "", "logout", "ir", "Log out", "End instructor mode")}</div>`];
@@ -444,6 +450,18 @@ function instPage() {
       <div class="lbl">${esc(l.holder || "?")} · due ${l.due_at ? esc(time(l.due_at)) : "?"}</div></div>
       <button data-act="iextend" data-arg="${esc(l.asset_id)}|1">+1 hour</button><button data-act="iextend" data-arg="${esc(l.asset_id)}|24">+1 day</button></div>`).join("")
       || `<div class="empty">${ic("check")}No tools are checked out.</div>`}</div>`];
+  if (p.page === "tag") {
+    const t = p.tool, label = t => [t.brand, t.model, t.serial && `S/N ${t.serial}`].filter(Boolean).join(" · ") || t.asset_id, n = (p.results || []).length;
+    if (t) return ["", `<div class="ph">${b}<div class="grow"><h2 class="cut">${esc(t.name)}</h2><p class="sub cut">${esc(label(t))}</p></div></div>
+      <div class="row grow center" style="gap:16px">
+        ${photo(t.asset_id, "width:300px;height:100%") || `<div class="well empty" style="flex:none;width:300px;height:100%">${ic("photo_camera")}No photo yet</div>`}
+        <section class="card nfc grow" style="height:100%"><h2>Tap the new sticker</h2><p class="sub">Hold it flat on the reader.</p>
+          <div class="radar"><i></i><i></i><i></i><div class="core">${ic("contactless")}<span class="lbl">Tap here</span></div></div></section></div>${fresh(6000)?.kind === "bad" ? msgBar("") : ""}`];
+    return ["", `<div class="ph">${b}<div class="grow">${msgBar(`${plural(n, "tool")} still ${n === 1 ? "needs" : "need"} a sticker. Pick one.`)}</div></div>
+      <div class="col grow scroll" style="gap:8px">${(p.results || []).map(t => `<button class="list-btn" style="flex:none;min-height:60px;justify-content:flex-start" data-act="itag" data-arg="${esc(t.asset_id)}">
+        ${thumb(t.asset_id) || `<div class="it in">${ic("build")}</div>`}<span class="grow"><div class="cut">${esc(t.name)}</div><div class="lbl cut">${esc(label(t))}</div></span></button>`).join("")
+        || `<div class="empty">${ic("check")}Every tool has a sticker.</div>`}</div>`];
+  }
   if (p.page === "photo") {
     if (p.tool) { const id = p.tool.asset_id, has = photos[id];
       return ["", `<div class="ph">${b}<div class="grow"><h2 class="cut">${esc(p.tool.name)}</h2><p class="sub">Hold it in front of the camera, label side out, against a plain background.</p></div></div>
@@ -514,6 +532,7 @@ async function search() {
   const p = ui.report?.step === "tool" ? ui.report : ui.inst;
   if (!p || p.page === "asset") return;
   const q = encodeURIComponent((p.q || "").trim());
+  if (p.page === "tag") p.results = await call("GET", "/api/tools?untagged=true");
   if (ui.report || p.page === "photo") p.results = await call("GET", `/api/tools?q=${q}`);
   else if (p.page === "start" || p.page === "givepin") p.results = await call("GET", `/api/instructor/people?q=${q}`);
   else if (p.page === "loans") p.results = await call("GET", "/api/loans");
@@ -563,8 +582,9 @@ const acts = {
   isnap: () => go(() => call("POST", "/api/instructor/tool_photo", {asset_id: ui.inst.tool.asset_id})
     .then(r => { say(`Photo saved for ${r.name}`); return loadPhotos(); })),
   ipage: p => { ui.inst = {page: p, q: ""}; render(); search(); },
-  ilink: () => go(() => call("POST", "/api/instructor/link_tag", {asset_id: ui.inst.tool.asset_id}).then(() => { ui.inst = null; })),
-  iback: () => { const p = ui.inst; if (p.person || p.tool || p.given) { p.person = p.tool = p.given = null; render(); } else { ui.inst = null; render(); } },
+  itag: id => { ui.inst.waiting = false; ui.inst.tool = ui.inst.results.find(t => t.asset_id === id); acts.ilink(); },
+  ilink: () => go(() => call("POST", "/api/instructor/link_tag", {asset_id: ui.inst.tool.asset_id}).then(() => { ui.msg = null; ui.inst.page = "tag"; })),
+  iback: () => { if (ui.inst.page === "tag" && ui.inst.tool) { go(() => call("POST", "/api/instructor/link_cancel")); search(); } const p = ui.inst; if (p.person || p.tool || p.given) { p.person = p.tool = p.given = null; render(); } else { ui.inst = null; render(); } },
   iperson: id => { const p = ui.inst, who = p.results.find(x => x.person_id === id);
     if (p.page === "givepin") go(() => call("POST", "/api/instructor/pin", {person_id: id}).then(r => { p.given = r; }));
     else { p.person = who; render(); } },

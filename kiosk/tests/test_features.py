@@ -349,3 +349,18 @@ def test_api_sounds_and_kinds(k, conn):
         assert c.get("/api/tools", params={"q": "gauge"}).json()[0]["state"] == "quarantined"
         assert c.get("/api/loans").json() == []
         assert c.post("/api/instructor/manual", json={"asset_id": "HHA-0001"}).status_code == 409
+
+
+def test_needs_a_sticker_list_shrinks_as_tools_are_tagged(k, conn):
+    with TestClient(create_app(k, buzzer=FakeBuzzer())) as c:
+        login(k, conn)
+        conn.execute("UPDATE tools SET serial = 'SN-7' WHERE asset_id = 'HHA-0001'")
+        todo = lambda: {t["asset_id"]: t["serial"] for t in c.get("/api/tools", params={"untagged": True}).json()}
+        before = todo()
+        assert before["HHA-0001"] == "SN-7"
+        c.post("/api/instructor/link_tag", json={"asset_id": "HHA-0001"})
+        c.post("/api/instructor/link_cancel")
+        assert c.get("/api/session").json()["link_for"] is None
+        c.post("/api/instructor/link_tag", json={"asset_id": "HHA-0001"})
+        k.handle("04A1")
+        assert set(before) - set(todo()) == {"HHA-0001"}
