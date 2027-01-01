@@ -85,9 +85,20 @@ insert into public.lab_people (person_id, name, role) values ('P-8', 'Ina Instru
 select public.lab_give_pin('S-1') as pin \gset
 select pg_temp.ok(:'pin' ~ '^\d{4}$' and public.lab_give_pin('P-8') ~ '^\d{6}$', 'students get 4 digits, staff 6');
 select pg_temp.ok((select has_pin from public.lab_people where person_id = 'P-8'), 'staff see that someone has a PIN');
+-- Staff choose their own.
+select public.lab_choose_pin('P-8', '482915');
+select pg_temp.refused($$select public.lab_choose_pin('P-8', '48291')$$, 'a chosen PIN has 6 digits');
+select pg_temp.refused($$select public.lab_choose_pin('P-8', '777777')$$, 'not all the same digit');
+select pg_temp.refused($$select public.lab_choose_pin('P-8', '456789')$$, 'not a run of digits');
+select pg_temp.refused($$select public.lab_choose_pin('S-1', '482916')$$, 'students don''t choose');
+insert into public.lab_people (person_id, name, role) values ('P-7', 'Ida Instructor', 'instructor');
+select pg_temp.refused($$select public.lab_choose_pin('P-7', '482915')$$, 'a PIN someone has is refused');
 select set_config('request.jwt.claim.sub', :boss, false);
 select pg_temp.refused($$select public.lab_give_pin('S-1')$$, 'someone off the list can''t give PINs');
+select pg_temp.refused($$select public.lab_choose_pin('P-8', '593027')$$, 'or choose them');
 reset role;
+select pg_temp.ok((select pin_hash = 'h1$' || encode(extensions.hmac('482915', decode(repeat('ab', 32), 'hex'), 'sha256'), 'hex')
+                     from public.lab_people where person_id = 'P-8'), 'a chosen PIN gets the kiosk''s mark');
 select pg_temp.ok((select pin_hash = 'h1$' || encode(extensions.hmac(convert_to(:'pin', 'UTF8'), decode(repeat('ab', 32), 'hex'), 'sha256'), 'hex')
                      from public.lab_people where person_id = 'S-1'), 'the mark is the one the kiosk makes');
 delete from public.lab_people where person_id = 'P-8';
