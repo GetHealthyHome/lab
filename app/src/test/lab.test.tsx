@@ -12,7 +12,7 @@ vi.mock("../lib/api", () => ({
 }));
 import App from "../App";
 import * as api from "../lib/api";
-import { nextAssetId } from "../lib/format";
+import { nextAssetId, nextPersonId } from "../lib/format";
 import type { Tool } from "../lib/types";
 import { settingsProblem } from "../pages/SettingsPage";
 
@@ -81,6 +81,13 @@ describe("the app", () => {
 it("numbers the next tool after the highest one in use", () => {
   expect(nextAssetId([])).toBe("HHA-001");
   expect(nextAssetId(["HHA-009", "HHA-040", "odd"])).toBe("HHA-041");
+});
+
+it("numbers students and staff separately, after the highest one in use", () => {
+  expect(nextPersonId("student", ["P-1"])).toBe("S-101");
+  expect(nextPersonId("student", ["S-101", "S-105", "P-900", "odd"])).toBe("S-106");
+  expect(nextPersonId("instructor", ["S-101"])).toBe("P-1");
+  expect(nextPersonId("supervisor", ["P-9", "P-10", "S-101"])).toBe("P-11");
 });
 
 it("refuses a mistyped address and emails with nobody to send to", () => {
