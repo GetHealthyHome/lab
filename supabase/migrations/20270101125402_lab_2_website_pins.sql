@@ -39,31 +39,3 @@ begin
   raise exception 'No free PIN found. Try again.';
 end $$;
 grant execute on function public.lab_give_pin(text) to authenticated;
-
--- A short code for each tool, for labels and notes: letter, digit, letter, such as K7M. No I, L or O, and never a word.
--- The arithmetic walks through all 4,232 codes in a mixed-up order before one could repeat.
-alter table public.lab_tools add column code_no bigint not null generated always as identity;
-alter table public.lab_tools add column code text not null unique generated always as (
-  substr('ABCDEFGHJKMNPQRSTUVWXYZ', ((code_no * 1789 + 1000) % 4232 / 184)::int + 1, 1)
-  || substr('23456789', ((code_no * 1789 + 1000) % 184 / 23)::int + 1, 1)
-  || substr('ABCDEFGHJKMNPQRSTUVWXYZ', ((code_no * 1789 + 1000) % 23)::int + 1, 1)) stored;
-
-create or replace view public.lab_v_tools with (security_invoker = true) as
-select t.asset_id, t.qr_code, t.name, t.category, t.brand, t.model, t.serial, t.spot_id, t.status, t.notes,
-       t.nfc_uid, t.photo_path, t.photo_source_url, t.photo_error, t.created_at,
-       case when t.status <> 'available' then t.status
-            when last.action = 'out' then 'out'
-            when exists (select 1 from public.lab_alerts a where a.asset_id = t.asset_id and a.type = 'missing_tool'
-                            and a.status in ('open', 'acknowledged')) then 'missing'
-            else 'available' end as state,
-       o.txn_id, o.person_id as holder_id, p.name as holder, o.ts as out_since, due.at as due_at,
-       coalesce(now() > due.at + make_interval(mins => g.minutes), false) as overdue, t.code
-  from public.lab_tools t
-  left join lateral (select x.* from public.lab_transactions x where x.asset_id = t.asset_id
-                      order by x.ts desc, x.seq desc limit 1) last on true
-  left join lateral (select last.txn_id, last.person_id, last.ts where last.action = 'out') o on true
-  left join public.lab_people p on p.person_id = o.person_id
-  left join lateral (select coalesce((select e.due_at from public.lab_extensions e where e.txn_id = o.txn_id
-                                       order by e.ts desc limit 1), last.due_at) as at where o.txn_id is not null) due on true
-  cross join (select coalesce((select case when value ~ '^[0-9]{1,4}$' then value::int end
-                                 from public.lab_settings where key = 'grace_minutes'), 15) as minutes) g;
