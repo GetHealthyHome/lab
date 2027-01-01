@@ -106,9 +106,9 @@ it("refuses a mistyped address and emails with nobody to send to", () => {
 });
 
 describe("emails", () => {
-  const monday7 = new Date("2027-01-04T12:10:00Z"); // 7:10 AM in New York
+  const monday7 = new Date("2027-01-04T12:10:00Z"); // 7:10 AM in New York, this lab's chosen hour
   const data = (settings: Record<string, string> = {}, sent: string[] = []): LabData => ({
-    tools: TOOLS, sent, people: [{ person_id: "S-2", name: "Ana <b>" }], checks: [],
+    tools: TOOLS, sent, people: [{ person_id: "S-2", name: "Ana <b>" }], last_used: null, last_sync: null,
     alerts: [{ alert_id: "a1", type: "missing_tool", status: "open", opened: "", asset_id: "HHA-001", last_person_id: "S-2", details: null }],
     settings: { emails_on: "yes", alert_email: "i@example.com", digest_email: "m@example.com", digest_hour: "7", ...settings },
   });
@@ -116,15 +116,26 @@ describe("emails", () => {
   const late = "overdue:t3:2027-01-04T16:00:00Z";
 
   it("sends nothing while switched off", () => expect(keys(data({ emails_on: "no" }))).toEqual([]));
-  it("sends each overdue tool, missing tool and morning once", () => {
+  it("sends each overdue tool, missing tool and nightly once", () => {
     expect(keys(data())).toEqual([late, "missing:a1", "digest:2027-01-04"]);
     expect(keys(data({}, [late, "missing:a1", "digest:2027-01-04"]))).toEqual([]);
   });
-  it("sends the morning summary only on weekdays at its hour", () => {
-    const d = data({ alert_email: "" });
-    expect(keys(d, new Date("2027-01-04T13:10:00Z"))).toEqual([]);
-    expect(keys(d, new Date("2027-01-09T12:10:00Z"))).toEqual([]); // Saturday
-    expect(keys(d, new Date("2027-07-05T11:10:00Z"))).toEqual(["digest:2027-07-05"]); // summer time
+  const night = (d: Partial<LabData>, at = monday7) => dueEmails({ ...data({ alert_email: "" }), tools: [], alerts: [], ...d }, at, "https://x.example").map((e) => e.subject);
+  const used = { last_used: "2027-01-04T10:00:00Z" };
+  it("sends the nightly email only at its hour, on days the lab was used or something is missing", () => {
+    expect(night(used)).toEqual(["All tools returned"]);
+    expect(night(used, new Date("2027-01-04T13:10:00Z"))).toEqual([]);
+    expect(night({ last_used: "2027-01-04T04:30:00Z" })).toEqual([]); // 11:30 PM the day before
+    expect(night({ last_used: "2027-07-04T12:00:00Z" }, new Date("2027-07-04T11:10:00Z"))).toEqual(["All tools returned"]); // Sunday, summer time
+    expect(night({ alerts: data().alerts, tools: TOOLS })).toHaveLength(1);
+  });
+  it("says in the subject what is missing, and in the body who had it", () => {
+    const late = TOOLS.filter((t) => t.overdue);
+    expect(night({ tools: late })).toEqual([`Tool missing: ${late[0].name}`]);
+    expect(night({ tools: late, alerts: data().alerts })).toEqual(["2 tools missing"]);
+    expect(night({ tools: late, alerts: [{ ...data().alerts[0], asset_id: late[0].asset_id }] })).toEqual([`Tool missing: ${late[0].name}`]); // counted once
+    expect(night({ ...used, tools: [{ ...late[0], overdue: false }] })).toEqual(["All tools returned, except 1 not due yet"]);
+    expect(dueEmails({ ...data({ alert_email: "" }), tools: late, alerts: [] }, monday7, "u")[0].html).toContain(`Checked out by <b>${late[0].holder}</b>`);
   });
   it("never lets a name put code in an email", () => expect(dueEmails(data(), monday7, "u")[1].html).toContain("Ana &lt;b&gt;"));
 });

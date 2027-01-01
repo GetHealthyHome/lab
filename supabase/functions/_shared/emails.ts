@@ -24,7 +24,9 @@ export interface LabData {
   tools: ToolOut[];
   alerts: Alert[];
   people: { person_id: string; name: string }[];
-  checks: { day: string; signed_by: string; exceptions: unknown[] }[];
+  /** When anything was last checked out or in, and when a kiosk last reached us. */
+  last_used: string | null;
+  last_sync: string | null;
   settings: Record<string, string>;
   /** Keys of emails already sent. */
   sent: string[];
@@ -88,26 +90,34 @@ export function dueEmails(d: LabData, now: Date, url: string): Email[] {
     }
   }
 
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
-    timeZone: TZ, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "numeric", hourCycle: "h23",
-  }).formatToParts(now).map((p) => [p.type, p.value]));
-  const day = `${parts.year}-${parts.month}-${parts.day}`;
+  const local = (at: Date) => Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "numeric", hourCycle: "h23",
+  }).formatToParts(at).map((p) => [p.type, p.value]));
+  const dayOf = (at: Date) => { const p = local(at); return `${p.year}-${p.month}-${p.day}`; };
+  const day = dayOf(now);
   const readers = addresses(d.settings.digest_email);
-  const hour = /^\d{1,2}$/.test(d.settings.digest_hour ?? "") ? Number(d.settings.digest_hour) : 7;
-  if (readers.length && Number(parts.hour) === hour && parts.weekday !== "Sat" && parts.weekday !== "Sun") {
-    const tools = d.tools.filter((t) => t.state === "out");
+  const hour = /^\d{1,2}$/.test(d.settings.digest_hour ?? "") ? Number(d.settings.digest_hour) : 22;
+  // Every night the lab was used, and every night after that until what's missing is back.
+  const usedToday = !!d.last_used && dayOf(new Date(d.last_used)) === day;
+  if (readers.length && Number(local(now).hour) === hour && (usedToday || overdue.length || missing.length)) {
+    const later = d.tools.filter((t) => t.state === "out" && !t.overdue);
     const held = d.tools.filter((t) => t.state === "quarantined");
-    const last = [...d.checks].sort((a, b) => b.day.localeCompare(a.day))[0];
+    const lost = missing.filter((a) => !overdue.some((t) => t.asset_id === a.asset_id));
+    const gone = [...overdue.map((t) => t.name), ...lost.map((a) => tool(a.asset_id))];
+    const subject = gone.length > 1 ? `${gone.length} tools missing`
+      : gone.length ? `Tool missing: ${gone[0]}`
+      : later.length ? `All tools returned, except ${later.length} not due yet` : "All tools returned";
     out.push({
-      key: `digest:${day}`, to: readers,
-      subject: `Lab tools this morning: ${tools.length} out, ${overdue.length} overdue, ${missing.length} missing`,
+      key: `digest:${day}`, to: readers, subject,
       html: page(
-        `<h2 style="margin:0 0 4px">Lab tools this morning</h2>` +
-        `<p style="margin:0">Last nightly check: ${last ? `${esc(last.day)}, signed by ${esc(last.signed_by)}${last.exceptions.length ? `, ${last.exceptions.length} not where expected` : ", all in place"}` : "none yet"}.</p>` +
-        list("Overdue", overdue.map(outLine)) +
-        list("Out, not late yet", tools.filter((t) => !t.overdue).map(outLine)) +
-        list("Missing", missing.map((a) => `<b>${esc(tool(a.asset_id))}</b>, last out with ${esc(name(a.last_person_id))}`)) +
-        list("Damaged and on hold", held.map((t) => `<b>${esc(t.name)}</b> (${esc(t.asset_id)})`)), url),
+        `<h2 style="margin:0 0 4px">${esc(subject)}</h2>` +
+        (gone.length ? list("Missing", [
+          ...overdue.map((t) => `<b>${esc(t.name)}</b> (${esc(t.asset_id)})<br>Checked out by <b>${esc(t.holder ?? t.holder_id)}</b> ${esc(when(t.out_since))}, due back ${esc(when(t.due_at))}`),
+          ...lost.map((a) => `<b>${esc(tool(a.asset_id))}</b> (${esc(a.asset_id)})<br>Not where the records say. Last checked out by <b>${esc(name(a.last_person_id))}</b>`),
+        ]) : "") +
+        (later.length ? list("Still out, not due yet", later.map(outLine)) : "") +
+        (held.length ? list("Damaged and on hold", held.map((t) => `<b>${esc(t.name)}</b> (${esc(t.asset_id)})`)) : "") +
+        `<p style="color:#6b7280">The kiosk last checked in ${d.last_sync ? esc(when(d.last_sync)) : "never"}.</p>`, url),
     });
   }
   return out.filter((e) => !sent.has(e.key));

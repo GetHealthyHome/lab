@@ -71,7 +71,7 @@ function SettingsForm({ value, admin, onSaved }: { value: Record<string, string>
           <option value="no">Off: nobody gets anything</option><option value="yes">On</option></select></label>
         {input("alert_email", "Tell right away when a tool is overdue or missing", { placeholder: "name@example.com, another@example.com" })}
         <div className="grid2">
-          {input("digest_email", "Weekday morning summary goes to", { placeholder: "name@example.com" })}
+          {input("digest_email", "Nightly 'All tools returned' or 'Tool missing' email goes to", { placeholder: "name@example.com" })}
           <label className="field"><span>At</span><select className="select" value={s.digest_hour} onChange={set("digest_hour")}>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{h % 12 || 12}:00 {h < 12 ? "AM" : "PM"}</option>)}</select></label>
         </div>

@@ -51,7 +51,7 @@ const FAQ: [string, [string, ReactNode][]][] = [
     ["The kiosk screen is frozen or black", "Wait two minutes, because it restarts itself if it freezes. If it's still stuck, unplug it, count to ten and plug it back in. It takes a minute or two to start."],
   ]],
   ["Settings and emails", [
-    ["How do I turn the emails on?", <>An admin opens <Link to="/settings">Settings</Link>, fills in who gets them under <b>Emails</b> and sets <b>Send emails</b> to <b>On</b>. Overdue and missing tools are emailed within a few minutes, and the summary goes out on weekday mornings.</>],
+    ["How do I turn the emails on?", <>An admin opens <Link to="/settings">Settings</Link>, fills in who gets them under <b>Emails</b> and sets <b>Send emails</b> to <b>On</b>. Overdue and missing tools are emailed within a few minutes, and the nightly email goes out every day a tool was used. Its subject says All tools returned or Tool missing, and it repeats each night until a missing tool is back.</>],
     ["How do I change when tools are due?", <>In <Link to="/settings">Settings</Link>, under <b>Borrowing</b>. A tool is due after the hours set there or when the lab closes, whichever comes first.</>],
     ["When do I need a new kiosk key?", "Only when the kiosk is set up again from scratch. Making a new key disconnects the kiosk until the new key is typed into it."],
   ]],

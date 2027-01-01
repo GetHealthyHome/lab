@@ -63,15 +63,17 @@ async function sendEmails(): Promise<number> {
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) throw new Error("Email is switched on but RESEND_API_KEY is missing");
   if (!APP_URL) throw new Error("Email is switched on but LAB_APP_URL is missing");
-  const [tools, alerts, people, checks, sent] = await Promise.all([
+  const [tools, alerts, people, used, kiosks, sent] = await Promise.all([
     rest<LabData["tools"]>("lab_v_tools?select=asset_id,name,holder,holder_id,txn_id,out_since,due_at,overdue,state&state=in.(out,quarantined,missing)"),
     rest<LabData["alerts"]>("lab_alerts?select=alert_id,type,status,opened,asset_id,last_person_id,details&status=in.(open,acknowledged)"),
     rest<LabData["people"]>("lab_people?select=person_id,name"),
-    rest<LabData["checks"]>("lab_checks?select=day,signed_by,exceptions&order=day.desc&limit=1"),
+    rest<{ ts: string }[]>("lab_transactions?select=ts&order=ts.desc&limit=1"),
+    rest<{ last_sync: string }[]>("lab_kiosks?select=last_sync&last_sync=not.is.null&order=last_sync.desc&limit=1"),
     rest<{ key: string }[]>(`lab_emails?select=key&order=sent_at.desc&limit=1000`),
   ]);
   let n = 0;
-  for (const e of dueEmails({ tools, alerts, people, checks, settings, sent: sent.map((s) => s.key) }, new Date(), APP_URL)) {
+  const data = { tools, alerts, people, settings, last_used: used[0]?.ts ?? null, last_sync: kiosks[0]?.last_sync ?? null, sent: sent.map((s) => s.key) };
+  for (const e of dueEmails(data, new Date(), APP_URL)) {
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       // The same key within a day is delivered once, even if the note below fails to save.
