@@ -1,6 +1,6 @@
-# Google sync. Installed and enabled by install.sh
+# Sync with the Lab Toolbox app, or with Google when no app address is set. Installed and enabled by install.sh
 [Unit]
-Description=Lab Toolbox Google sync
+Description=Lab Toolbox sync
 After=network-online.target
 # Database, photos and settings live on the data partition
 RequiresMountsFor=/data

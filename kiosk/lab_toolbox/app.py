@@ -232,12 +232,13 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
         return k(request).flag_label(body.asset_id, body.condition)
 
     @app.get("/api/tools")
-    async def tools(request: Request, q: str = ""):
-        """Pick a tool by name (for reports and worn labels, when the label won't scan)."""
+    async def tools(request: Request, q: str = "", untagged: bool = False):
+        """Pick a tool by name (for reports and worn labels, when the label won't scan). untagged: no NFC sticker yet."""
         like = f"%{q.strip()}%"
         rows = k(request).conn.execute(
-            "SELECT asset_id, name, state, spot_id FROM tool_state WHERE state != 'retired' AND (name LIKE ? OR asset_id LIKE ?)"
-            " ORDER BY name LIMIT 50", (like, like)).fetchall()
+            "SELECT asset_id, name, state, spot_id, brand, model, serial FROM tool_state WHERE state != 'retired'"
+            " AND (name LIKE ? OR asset_id LIKE ?) AND (NOT ? OR nfc_uid IS NULL) ORDER BY name LIMIT ?",
+            (like, like, untagged, 500 if untagged else 50)).fetchall()
         return [dict(r) for r in rows]
 
     @app.get("/api/loans")
@@ -270,6 +271,10 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
     async def link_tag(body: AssetBody, request: Request):
         """The next NFC sticker tapped becomes this tool's."""
         return k(request).link_tag(body.asset_id)
+
+    @app.post("/api/instructor/link_cancel")
+    async def link_cancel(request: Request):
+        k(request).link_for = None
 
     @app.post("/api/instructor/extend")
     async def extend(body: ExtendBody, request: Request):
@@ -349,7 +354,8 @@ def sounded(app: FastAPI, act) -> dict:
         app.state.last_event = {"seq": seq, "ok": False, "kind": e.sound, "text": e.reason, "at": now_iso(), **e.details}
         raise
     app.state.buzzer.play("accepted")
-    app.state.last_event = {"seq": seq, "ok": True, "kind": "accepted", "text": _say(result), "at": now_iso()}
+    app.state.last_event = {"seq": seq, "ok": True, "kind": "accepted", "text": _say(result), "at": now_iso(),
+                            "asset_id": result.get("asset_id")}  # the screen shows this tool's picture
     return result
 
 

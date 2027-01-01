@@ -67,6 +67,7 @@ The start screen is the PIN keypad with a Check out / Return switch; "Need help?
 | `nfc.py` | PN532 NFC reader on I2C: reads a sticker's UID | |
 | `loans.py` | Due time (earlier of loan length or closing time), grace period, overdue list, overdue hold | K16 |
 | `sync.py` | Outbox queued in the same DB transaction as the record; sends oldest first, stops at the first failure, deletes a local photo once sent | K10 |
+| `app_sink.py` | The same job as `google.py` against the Lab Toolbox app: sends records and photos with this kiosk's key, brings down tools, people, settings and staff answers, and keeps each tool's picture on the Pi so it shows offline | |
 | `google.py` | Google side of sync: pushes queued rows to Sheet tabs (matched by header name, new columns added), photos to Drive (each Sheet row gets the Drive link, retries never upload twice), and pulls Spots, Tools and People back down all-or-nothing | K10, Sync to Google |
 | `sync_service.py` | Separate process: pushes every 30 s, pulls every 10 min, survives being offline | |
 | `reader.py` | QR / Code 128 decode (zxing-cpp), a debouncer so one hold-up is one scan, and `Watcher`, which only decodes after motion (low frame rate when idle, full rate for 5 s after motion or a code) | K1, Camera load |
@@ -87,7 +88,7 @@ The start screen is the PIN keypad with a Check out / Return switch; "Need help?
 - `POST /api/session/remove` `{asset_id}` takes a tool back off the list. `POST /api/session/kit` `{kit_id, missing}` confirms a kit's pieces on return.
 - `POST /api/damage` `{asset_id, severity, tags, notes, photo}`, `POST /api/problem` `{asset_id, notes}` (tool not in its spot), `POST /api/label` `{asset_id, condition}` work from any screen. `asset_id` takes the engraved number or the label code; `GET /api/tools?q=` finds a tool by name.
 - `GET /api/loans` lists tools out with `due_at` and `overdue`.
-- Instructor mode: tap Instructor (`POST /api/mode {action: "instructor"}`, also during a student's session), then `POST /api/pin`. Then `POST /api/instructor/start` `{person_id, action}` (student without their PIN), `/manual` `{asset_id}` (label won't scan), `/pin` `{person_id}` (new random PIN, returned once), `/link_tag` `{asset_id}` (the next NFC sticker tapped becomes this tool's), `/extend` `{asset_id, due_at}`, `/clear` `{asset_id, note}` (release from quarantine), `/logout`; `GET /api/instructor/people?q=`. Every one is logged in AuditLog with the instructor's name. An instructor who walks away is logged out after 90 seconds.
+- Instructor mode: tap Instructor (`POST /api/mode {action: "instructor"}`, also during a student's session), then `POST /api/pin`. Then `POST /api/instructor/start` `{person_id, action}` (student without their PIN), `/manual` `{asset_id}` (label won't scan), `/pin` `{person_id}` (new random PIN, returned once), `/link_tag` `{asset_id}` (the next NFC sticker tapped becomes this tool's; `/link_cancel` stops waiting), `/extend` `{asset_id, due_at}`, `/clear` `{asset_id, note}` (release from quarantine), `/logout`; `GET /api/instructor/people?q=`. Every one is logged in AuditLog with the instructor's name. An instructor who walks away is logged out after 90 seconds.
 
 Refusals are HTTP 409 `{reason, kind}`; `kind` is `rejected` (red flash), `wrong_battery` (amber, with `required` and `scanned`) or `locked` (lock screen, with `until`), and the buzzer plays the matching sound.
 
@@ -99,6 +100,16 @@ How the new rules behave:
 - **Nightly database copy**: with the personal Drive sign-in (`drive_login`), the sync service copies the whole database to that person's Drive once a day, just after midnight, into a private folder named `Lab Toolbox backups` (not the photo folder, which staff can see: the copy holds PIN hashes). Seven files, `kiosk-Mon.db` to `kiosk-Sun.db`, each replaced a week later. To restore, download one and put it on the Pi as `/data/kiosk.db` with the services stopped. Without that sign-in only the hourly local copies in `/data/backups` exist.
 - **Overnight dimming**: from `lab_close` until `lab_open` (default 07:00; add a `lab_open` row to the Settings tab to change it) the screen dims to a tenth of full brightness once nobody has touched it or scanned for 5 minutes. A touch or a scan brightens it at once. It works on screens with a file under `/sys/class/backlight` (the official Pi touchscreen); other screens are left alone. An already-installed Pi needs `sudo cp kiosk/deploy/99-lab-toolbox-backlight.rules /etc/udev/rules.d/` and a reboot.
 - **Loans** (K16): due at the earlier of `loan_hours` (default 4) after checkout or `lab_close` (default 21:00, Pi local time); overdue after `grace_minutes` (default 15) more. With `hold_overdue` on (default), a student with an overdue tool can't start a checkout unless an instructor starts it for them.
+
+## Switching a kiosk from the Google Sheet to the app
+
+1. Get every tool returned, so nobody is left holding one the app doesn't know is out. Wait for `sync_pending` 0 at `/api/health`.
+2. In the app: add the tools and people, then Settings > Kiosk > new key.
+3. On the Pi, stop the services (`sudo systemctl stop 'lab-toolbox-*'`) and move `/data/kiosk.db` aside. Records from the Sheet's old tools would be refused by the app and hold up the queue. Keep `/data/pin.key`.
+4. Put `LAB_KIOSK_URL` and `LAB_KIOSK_KEY` in `/data/lab-toolbox.env`, then reboot. Tools, people and pictures arrive within a minute.
+5. Give the first instructor a PIN (see "First instructor PIN"). They tag tools from Instructor > Tag new tools.
+
+To go back: empty `LAB_KIOSK_URL`, put the old `kiosk.db` back, reboot.
 
 ## Connect to Google
 Like a mail carrier with a key to one mailbox: the Pi gets its own Google robot account that can only open the one Sheet and one folder you share with it.
