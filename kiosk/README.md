@@ -71,7 +71,7 @@ The start screen is the PIN keypad with a Check out / Return switch; "Need help?
 | `google.py` | Google side of sync: pushes queued rows to Sheet tabs (matched by header name, new columns added), photos to Drive (each Sheet row gets the Drive link, retries never upload twice), and pulls Spots, Tools and People back down all-or-nothing | K10, Sync to Google |
 | `sync_service.py` | Separate process: pushes every 30 s, pulls every 10 min, survives being offline | |
 | `reader.py` | QR / Code 128 decode (zxing-cpp), a debouncer so one hold-up is one scan, and `Watcher`, which only decodes after motion (low frame rate when idle, full rate for 5 s after motion or a code) | K1, Camera load |
-| `hardware.py` | Gate camera (picamera2: 640x480 grey stream for codes, 1280x960 for the session photo, continuous autofocus on Camera Module 3), USB cage webcam (`fswebcam`), GPIO buzzer with the PRD's sounds | K1, K4, C1 |
+| `hardware.py` | Gate camera (picamera2: 640x480 grey stream for codes, 1280x960 for the session photo, continuous autofocus on Camera Module 3), USB cage webcam (`fswebcam`), I2S amp or GPIO buzzer with the PRD's sounds | K1, K4, C1 |
 | `spots.py` | Full / empty / unclear per shelf spot, and the camera-vs-records alert table | C3, C4 |
 | `cage.py` | Cage monitor, its own process: snapshots on the Settings schedule, after returns, on dashboard request; two-in-a-row rule; one open alert per spot, updated not repeated; alert photo with the spot boxed in red | C1, C5–C7 |
 | `app.py` | FastAPI JSON API (`/api/session`, `/pin`, `/scan`, `/finish`, `/code`, `/qr`, `/mode`, `/health`); with a gate camera or NFC reader it also runs their read loops | K1, D8 |
@@ -152,7 +152,7 @@ cd /opt/lab-toolbox && sudo git pull && sudo kiosk/deploy/install.sh   # then lo
 ```
 Logs: `journalctl -u lab-toolbox-kiosk` (or `-sync`, `-cage`, `-screen`).
 
-Buzzer: a passive piezo (or a small amp and speaker) between `BUZZER_PIN` (BCM numbering, default 18) and ground. The motion and timing values at the top of `reader.py` are starting points to tune on the real camera.
+Sound: `BUZZER_PIN=i2s` (the default) plays through a digital amp board such as an NS4168: `BCL` to GPIO 18 (pin 12), `LRC` to GPIO 19 (pin 35), `DIN` to GPIO 21 (pin 40), plus 5 V and ground. A number instead is a passive piezo between that GPIO (BCM numbering) and ground. The motion and timing values at the top of `reader.py` are starting points to tune on the real camera.
 
 ## Cage monitor
 Like a guard who walks past the shelves on a timer. It takes a snapshot:

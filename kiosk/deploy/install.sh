@@ -64,13 +64,13 @@ mountpoint -q /data || mount /data
 
 say "Packages"
 apt-get update
-apt-get install -y git curl sqlite3 python3-venv python3-picamera2 fswebcam cage fonts-dejavu-core
+apt-get install -y git curl sqlite3 python3-venv python3-picamera2 fswebcam alsa-utils cage fonts-dejavu-core
 apt-get install -y chromium || apt-get install -y chromium-browser
 ln -sf "$(command -v chromium || command -v chromium-browser)" /usr/local/bin/lab-toolbox-browser
 
 say "Kiosk user and data folders"
 id kiosk >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin kiosk
-usermod -aG video,gpio,render,input,i2c kiosk
+usermod -aG video,gpio,audio,render,input,i2c kiosk
 mkdir -p /data/photos /data/backups /data/journal /var/log/journal
 chown kiosk:kiosk /data /data/photos /data/backups
 [ -f /data/lab-toolbox.env ] || install -m600 -o kiosk -g kiosk "$DEPLOY/lab-toolbox.env.example" /data/lab-toolbox.env
@@ -100,6 +100,11 @@ done
 grep -q '^dtoverlay=disable-bt' "$BOOT/config.txt" || echo 'dtoverlay=disable-bt' >>"$BOOT/config.txt"
 grep -q '^disable_splash=1' "$BOOT/config.txt" || echo 'disable_splash=1' >>"$BOOT/config.txt"
 raspi-config nonint do_i2c 0 # I2C on, for the NFC reader
+# The amp board's digital sound (it takes GPIO 18, 19 and 21, so only when the settings ask for it)
+sed -i '/^dtoverlay=hifiberry-dac$/d' "$BOOT/config.txt"
+if grep -q '^BUZZER_PIN=i2s' /data/lab-toolbox.env; then
+	echo 'dtoverlay=hifiberry-dac' >>"$BOOT/config.txt"
+fi
 # Swap in compressed RAM instead of on the SD card (newer Pi OS already does this)
 if dpkg -s dphys-swapfile >/dev/null 2>&1; then
 	systemctl disable --now dphys-swapfile || true

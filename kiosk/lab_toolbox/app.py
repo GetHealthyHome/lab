@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from . import db, sync
 from .db import now_iso, setting
-from .hardware import Backlight, Buzzer
+from .hardware import Backlight, Buzzer, I2sSpeaker
 from .reader import Debouncer, Watcher
 from . import loans
 from .sessions import Kiosk, Rejected, kits_view
@@ -107,7 +107,7 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
                 log.exception("gate camera not available; running without it")
         pin = os.environ.get("BUZZER_PIN")
         try:
-            app.state.buzzer = buzzer or Buzzer(int(pin) if pin else None)
+            app.state.buzzer = buzzer or (I2sSpeaker() if pin == "i2s" else Buzzer(int(pin) if pin else None))
         except Exception:
             log.exception("buzzer not available; running silent")
             app.state.buzzer = Buzzer(None)

@@ -1,12 +1,14 @@
-"""Pi hardware: gate camera (picamera2), cage webcam (USB), buzzer (GPIO).
+"""Pi hardware: gate camera (picamera2), cage webcam (USB), sounds (I2S amp or GPIO buzzer).
 
 Each import happens inside the class, so the rest of the app and the tests run on any machine.
 """
+import io
 import logging
 import subprocess
 import threading
 import time
 import uuid
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -114,6 +116,41 @@ SOUNDS = {
     "wrong_battery": [(900, 0.2), (600, 0.3)],                     # falling two-tone
     "locked": [(700, 0.12), (1000, 0.12)] * 4,                     # warble alarm
 }
+
+
+def tune_wav(notes, rate: int = 48000) -> bytes:
+    """The notes as a stereo WAV. Short silences around them: the amp mutes while it wakes up and would eat a beep."""
+    parts = [np.zeros(rate // 20)]
+    for freq, secs in notes:
+        parts.append(0.5 * np.sin(2 * np.pi * freq * np.arange(round(rate * secs)) / rate))
+    parts.append(np.zeros(rate // 20))
+    mono = (np.concatenate(parts) * 32767).astype("<i2")
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)  # both sides, so it doesn't matter which one the amp listens to
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(np.repeat(mono, 2).tobytes())
+    return out.getvalue()
+
+
+class I2sSpeaker:
+    """Digital amp board (NS4168, MAX98357A...) on the I2S pins: BCLK 18, LRC 19, DIN 21. install.sh turns I2S on."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.wavs = {name: tune_wav(notes) for name, notes in SOUNDS.items()}
+
+    def play(self, sound: str) -> None:
+        threading.Thread(target=self._play, args=(self.wavs[sound],), daemon=True).start()
+
+    def _play(self, wav: bytes) -> None:
+        with self.lock:
+            try:
+                subprocess.run(["aplay", "-q", "-D", "plughw:CARD=sndrpihifiberry"], input=wav,
+                               check=True, capture_output=True, timeout=10)
+            except (OSError, subprocess.SubprocessError) as e:  # a silent kiosk still works
+                log.warning("sound not played: %s %s", e, getattr(e, "stderr", None) or "")
 
 
 class Buzzer:
