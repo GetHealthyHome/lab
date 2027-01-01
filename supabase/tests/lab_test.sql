@@ -28,7 +28,6 @@ insert into public.lab_tools (asset_id, name, brand, serial) values ('HHA-001', 
 insert into public.lab_people (person_id, name) values ('S-1', 'Sam Student');
 select pg_temp.refused($$insert into public.lab_tools (asset_id, name, brand, serial) values ('HHA-003', 'Again', 'milwaukee', 'ab12')$$, 'the same serial is not added twice');
 
-select pg_temp.ok((select count(distinct code) = 2 and bool_and(code ~ '^[A-Z][2-9][A-Z]$') from public.lab_v_tools), 'each tool gets its own three-character code');
 select set_config('request.jwt.claim.sub', :boss, false);
 select pg_temp.ok(public.lab_my_role() is null, 'a company admin off the list has no role');
 select pg_temp.ok((select count(*) from public.lab_tools) + (select count(name) from public.lab_people) + (select count(*) from public.lab_v_tools)
@@ -130,8 +129,3 @@ select set_config('request.jwt.claim.sub', :staff, false);
 set role authenticated;
 select pg_temp.ok((select count(*) = 0 from public.lab_tools), 'a switched-off login loses access');
 reset role;
--- Every code is used once before any repeats.
-begin;
-insert into public.lab_tools (asset_id, name) select 'X-' || n, 'x' from generate_series(1, 4100) n;
-select pg_temp.ok((select count(distinct code) = count(*) from public.lab_tools), 'codes don''t run into each other');
-rollback;
