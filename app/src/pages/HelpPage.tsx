@@ -45,6 +45,7 @@ const FAQ: [string, [string, ReactNode][]][] = [
     ["Someone needs a tool for longer", <>Click <b>Extend</b> next to it on the <Link to="/dashboard">Dashboard</Link>, or use <b>Loans &amp; due times</b> at the kiosk.</>],
     ["The kiosk won't let a student check out", <>They probably have an overdue tool. Get it back or extend it. An instructor can also start the checkout for them. The rule itself is in <Link to="/settings">Settings</Link>.</>],
     ["A tool is damaged", <>At the kiosk, tap <b>Need help?</b>, then <b>Damaged tool</b>. <b>Needs inspection</b> and <b>Safety hazard</b> lock the tool. Once it's fixed, click <b>Safe to use again</b> on the <Link to="/dashboard">Dashboard</Link>, or <b>Retire it</b>.</>],
+    ["Who was really at the kiosk?", <>The kiosk camera takes a photo at each checkout and return. Open <Link to="/history">History</Link> and click the small photo on the right to see it full size.</>],
     ["A tool is lost or worn out", <>Open it on <Link to="/tools">Tools</Link>, tick <b>Retired</b> and save. Its history stays.</>],
     ["A picture is wrong or missing", <>Open the tool on <Link to="/tools">Tools</Link>, choose a new photo and save. New pictures from a web address can take a while to copy.</>],
     ["The Dashboard says the kiosk hasn't checked in", "Check that it has power and the building's Wi-Fi is working. The kiosk keeps working without internet, saves every checkout and sends them when it's back online."],

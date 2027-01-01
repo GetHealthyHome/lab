@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { ErrorBanner } from "../components/Banner";
+import ToolPhoto from "../components/ToolPhoto";
 import * as api from "../lib/api";
 import { fmtDateTime } from "../lib/format";
+import { usePhotoUrls } from "../lib/photos";
 import type { Person, Tool, Txn } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 
@@ -20,6 +22,7 @@ export default function HistoryPage() {
       .then((r) => live && setRows(r), (e) => live && setError(e.message));
     return () => { live = false; };
   }, [pick]);
+  const photos = usePhotoUrls((rows ?? []).map((r) => r.gate_photo));
   const tool = (id: string) => lists.tools.find((t) => t.asset_id === id)?.name ?? id;
   const person = (id: string) => lists.people.find((p) => p.person_id === id)?.name ?? id;
   return (
@@ -34,12 +37,14 @@ export default function HistoryPage() {
       <ErrorBanner error={listError ?? error} />
       {!rows ? !error && <p className="muted">Loading…</p> : rows.length === 0 ? <div className="empty"><b>No checkouts yet</b></div> : (
         <div className="tablewrap"><table className="table">
-          <thead><tr><th>When</th><th>What</th><th>Tool</th><th>Who</th></tr></thead>
+          <thead><tr><th>When</th><th>What</th><th>Tool</th><th>Who</th><th>Photo</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.txn_id}><td>{fmtDateTime(r.ts)}</td>
               <td><span className={`pill ${r.action === "out" ? "warn" : "ok"}`}>{r.action === "out" ? "Took" : "Returned"}</span></td>
               <td>{tool(r.asset_id)} <span className="subtle">{r.asset_id}</span></td>
-              <td>{person(r.person_id)}{r.kiosk_id === "dashboard" && <div className="subtle">recorded by {r.override_by}</div>}</td></tr>))}</tbody>
+              <td>{person(r.person_id)}{r.kiosk_id === "dashboard" && <div className="subtle">recorded by {r.override_by}</div>}</td>
+              <td>{r.gate_photo && photos.has(r.gate_photo) && <a href={photos.get(r.gate_photo)} target="_blank" rel="noreferrer" title="Open full size">
+                <ToolPhoto url={photos.get(r.gate_photo)} name={`${person(r.person_id)} at the kiosk`} /></a>}</td></tr>))}</tbody>
         </table></div>)}
       {rows?.length === 200 && <p className="subtle">Showing the newest 200.</p>}
     </div>
