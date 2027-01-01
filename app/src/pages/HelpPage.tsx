@@ -20,7 +20,7 @@ const FAQ: [string, [string, ReactNode][]][] = [
   ["Adding things", [
     ["How do I add a student?", <ol>
       <li>Open <Link to="/people">Students &amp; Staff</Link> and click <b>Add a person</b>.</li>
-      <li>Type their name and an ID nobody else has, such as S-101, and choose <b>Student</b>.</li>
+      <li>Type their name, choose <b>Student</b> and save. Their ID is filled in for you.</li>
       <li>Wait up to 10 minutes for the kiosk to get the change.</li>
       <li>At the kiosk, an instructor opens <b>Need help?</b>, then <b>Instructor login</b>, then <b>Give a PIN</b>, and picks the student. The PIN shows once.</li></ol>],
     ["How do I add an instructor?", "The same way as a student, but choose Instructor. Their PIN has 6 digits, and they can open instructor mode at the kiosk. It doesn't let them into this website."],

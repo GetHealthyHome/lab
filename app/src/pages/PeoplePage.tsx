@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ErrorBanner } from "../components/Banner";
 import Dialog from "../components/Dialog";
 import * as api from "../lib/api";
+import { nextPersonId } from "../lib/format";
 import type { Person } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 
@@ -29,24 +30,24 @@ export default function PeoplePage() {
               <td className="actions"><button className="btn link" onClick={() => setEditing(p)}>Edit</button></td>
             </tr>))}</tbody>
         </table></div>)}
-      {editing && <Editor person={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
+      {editing && <Editor person={editing} ids={data.map((p) => p.person_id)} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await reload(); }} />}
     </div>
   );
 }
 
-function Editor({ person, onClose, onSaved }: { person: Person; onClose: () => void; onSaved: () => Promise<void> }) {
+function Editor({ person, ids, onClose, onSaved }: { person: Person; ids: string[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const isNew = person === BLANK;
-  const [p, setP] = useState(person);
+  const [p, setP] = useState(isNew ? { ...person, person_id: nextPersonId(person.role, ids) } : person);
   return (
     <Dialog title={isNew ? "Add a person" : person.name} onClose={onClose}
       onSave={async () => { await api.savePerson({ ...p, person_id: p.person_id.trim(), name: p.name.trim(), email: p.email?.trim() || null }, isNew); await onSaved(); }}>
       <label className="field"><span>Name</span><input className="input" value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} required /></label>
-      <label className="field"><span>ID</span><input className="input" value={p.person_id} onChange={(e) => setP({ ...p, person_id: e.target.value })} disabled={!isNew} placeholder="S-101" required /></label>
-      <label className="field"><span>Email (optional)</span><input className="input" type="email" value={p.email ?? ""} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
       <label className="field"><span>At the kiosk they are</span>
-        <select className="select" value={p.role} onChange={(e) => setP({ ...p, role: e.target.value as Person["role"] })}>
+        <select className="select" value={p.role} onChange={(e) => { const role = e.target.value as Person["role"]; setP({ ...p, role, person_id: isNew ? nextPersonId(role, ids) : p.person_id }); }}>
           {Object.entries(ROLE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>
+      <label className="field"><span>ID</span><input className="input" value={p.person_id} onChange={(e) => setP({ ...p, person_id: e.target.value })} disabled={!isNew} required /></label>
+      <label className="field"><span>Email (optional)</span><input className="input" type="email" value={p.email ?? ""} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
       {!isNew && <label className="check"><input type="checkbox" checked={p.active} onChange={(e) => setP({ ...p, active: e.target.checked })} /> Can use the kiosk</label>}
     </Dialog>
   );

@@ -1,3 +1,5 @@
+import type { Person } from "./types";
+
 export const TZ = "America/New_York";
 
 export const fmtDateTime = (iso: string | null | undefined) =>
@@ -20,4 +22,11 @@ export function nextAssetId(ids: string[]): string {
     if (m && Number(m[2]) > best.n) best = { prefix: m[1], n: Number(m[2]), width: m[2].length };
   }
   return best.prefix + String(best.n + 1).padStart(best.width, "0");
+}
+
+/** Students count up from S-101, instructors and supervisors share one run from P-1. */
+export function nextPersonId(role: Person["role"], ids: string[]): string {
+  const [prefix, first] = role === "student" ? ["S-", 101] as const : ["P-", 1] as const;
+  const used = ids.filter((id) => id.startsWith(prefix)).map((id) => Number(id.slice(2))).filter(Number.isInteger);
+  return prefix + Math.max(first, ...used.map((n) => n + 1));
 }
