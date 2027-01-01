@@ -8,3 +8,9 @@ __pycache__/
 .venv/
 kiosk/*.db*
 pin.key
+
+# web app
+node_modules/
+app/dist/
+*.tsbuildinfo
+!.env.example
