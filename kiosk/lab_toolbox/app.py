@@ -90,7 +90,7 @@ class ClearBody(BaseModel):
 def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = None,
                backlight: Backlight | None = None, nfc=None) -> FastAPI:
     """camera: anything with frame() and capture() (see hardware.PiGateCamera). nfc: anything with read() (see
-    nfc.Pn532Reader). With them, the app reads tool codes itself."""
+    nfc.Rc522Reader). With them, the app reads tool codes itself."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -120,12 +120,12 @@ def create_app(kiosk: Kiosk | None = None, camera=None, buzzer: Buzzer | None = 
         if cam is not None:
             app.state.kiosk.camera = cam
             tasks.append(asyncio.create_task(_scan_loop(app, cam)))
-        if nfc is not None or os.environ.get("NFC_READER") == "pn532":
+        if nfc is not None or os.environ.get("NFC_READER"):
             try:
                 if nfc is None:
-                    from .nfc import Pn532Reader
+                    from .nfc import Rc522Reader
 
-                    reader = Pn532Reader()
+                    reader = Rc522Reader()
                 else:
                     reader = nfc
                 tasks.append(asyncio.create_task(_nfc_loop(app, reader)))

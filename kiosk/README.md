@@ -42,8 +42,8 @@ cd /opt/lab-toolbox/kiosk && sudo -u kiosk env KIOSK_DB=/data/kiosk.db .venv/bin
 with the person's `person_id` from the People tab. It prints the PIN. PINs are kept as an HMAC with a key in
 `/data/pin.key`; if that file is lost, everyone needs a new PIN.
 
-**NFC reader wiring** (PN532 board, switches set to I2C): VCC to pin 1 (3.3 V), GND to pin 6, SDA to pin 3, SCL to pin 5.
-`NFC_READER=pn532` in `/data/lab-toolbox.env` turns it on. `sudo i2cdetect -y 1` should show `24`.
+**NFC reader wiring** (RC522 board with G, V, SDA, SCL): V to pin 1 (3.3 V), G to pin 6 or 9, SDA to pin 3, SCL to pin 5.
+Any `NFC_READER` value in `/data/lab-toolbox.env` turns it on (older cards say `pn532`, which still works). `sudo i2cdetect -y 1` should show `28`.
 
 **Tool photos:** once a tool is labeled, an instructor taps **Take tool photos**, picks the tool and holds it up to the
 gate camera. The photo stays on the Pi (the screen must work offline) and a copy goes to Drive, with its link in a `photo`
@@ -64,7 +64,7 @@ The start screen is the PIN keypad with a Check out / Return switch; "Need help?
 | `db.py` | SQLite schema and migrations; WAL, synchronous NORMAL, foreign keys, 5 s busy timeout; append-only triggers on transactions, snapshots and audit log; `tool_state` view derives "out" from the latest transaction | Data model, Stability |
 | `sessions.py` | Checkout and return sessions: several tools per session, a photo of the person per tool tapped out (one per session for returns), rejection rules, put-away spot on return, 45 s idle timeout that saves what was scanned. Also PIN login, instructor mode, NFC sticker linking, battery pairing, kits, damage and problem reports, worn labels | K2–K9, K11–K15, K17 |
 | `pins.py` | PIN hashes (HMAC, key on the Pi), unique random PINs (4 digits students, 6 staff), the first-PIN command | K11 |
-| `nfc.py` | PN532 NFC reader on I2C: reads a sticker's UID | |
+| `nfc.py` | RC522 NFC reader on I2C: reads a sticker's UID | |
 | `loans.py` | Due time (earlier of loan length or closing time), grace period, overdue list, overdue hold | K16 |
 | `sync.py` | Outbox queued in the same DB transaction as the record; sends oldest first, stops at the first failure, deletes a local photo once sent | K10 |
 | `app_sink.py` | The same job as `google.py` against the Lab Toolbox app: sends records and photos with this kiosk's key, brings down tools, people, settings and staff answers, and keeps each tool's picture on the Pi so it shows offline | |
