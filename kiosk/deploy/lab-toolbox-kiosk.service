@@ -7,8 +7,8 @@ RequiresMountsFor=/data
 
 [Service]
 User=kiosk
-# video: camera access, gpio: buzzer, i2c: NFC reader
-SupplementaryGroups=video gpio i2c
+# video: camera access, gpio: buzzer, audio: amp board, i2c: NFC reader
+SupplementaryGroups=video gpio audio i2c
 WorkingDirectory=/opt/lab-toolbox/kiosk
 EnvironmentFile=/data/lab-toolbox.env
 # The GPIO library (lgpio) drops small pipe files in its working folder and can't in /opt (read-only for

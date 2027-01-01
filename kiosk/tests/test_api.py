@@ -93,3 +93,28 @@ def test_screen_dims_after_closing_until_someone_touches_it(conn, clock, tmp_pat
         dim_tick(app, night, app.state.last_touch + DIM_AFTER_SECONDS)
         assert level() == "255"  # a session in progress keeps it bright
     Backlight(str(tmp_path / "none")).dim(True)  # a screen with no backlight file: nothing to do, no error
+
+
+def test_amp_board_plays_every_sound(conn, clock, monkeypatch):
+    import io
+    import wave
+
+    from lab_toolbox import hardware
+
+    monkeypatch.setenv("BUZZER_PIN", "i2s")
+    played = []
+    monkeypatch.setattr(hardware.subprocess, "run", lambda cmd, **kw: played.append(kw["input"]))
+    with TestClient(create_app(Kiosk(conn, "gate-1", clock=clock))) as c:
+        speaker = c.app.state.buzzer
+    for name, notes in hardware.SOUNDS.items():
+        speaker._play(speaker.wavs[name])
+        with wave.open(io.BytesIO(played[-1])) as w:
+            assert w.getnchannels() == 2
+            assert abs(w.getnframes() / w.getframerate() - sum(s for _, s in notes) - 0.1) < 0.01
+            assert any(w.readframes(w.getnframes()))
+
+    def no_amp(*a, **kw):
+        raise FileNotFoundError("aplay")
+
+    monkeypatch.setattr(hardware.subprocess, "run", no_amp)
+    speaker._play(b"")  # no sound card: logged, never raised
