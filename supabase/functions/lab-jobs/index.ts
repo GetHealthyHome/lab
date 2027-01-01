@@ -2,7 +2,7 @@
 import { dueEmails, type LabData } from "../_shared/emails.ts";
 import { imageType, json, MAX_PHOTO, rest, rpc, savePhoto } from "../_shared/lab.ts";
 
-const APP_URL = Deno.env.get("LAB_APP_URL")?.trim();
+const APP_URL = Deno.env.get("LAB_APP_URL")?.trim() || "https://labtoolbox.gethealthyhome.com";
 const FROM = Deno.env.get("LAB_EMAIL_FROM")?.trim() || "Lab Toolbox <lab@mail.gethealthyhome.com>";
 
 /** Only public websites: never this server's own network, by name or after a redirect. */
@@ -62,7 +62,6 @@ async function sendEmails(): Promise<number> {
   if (settings.emails_on !== "yes") return 0;
   const key = Deno.env.get("RESEND_API_KEY")?.trim();
   if (!key) throw new Error("Email is switched on but RESEND_API_KEY is missing");
-  if (!APP_URL) throw new Error("Email is switched on but LAB_APP_URL is missing");
   const [tools, alerts, people, used, kiosks, sent] = await Promise.all([
     rest<LabData["tools"]>("lab_v_tools?select=asset_id,name,holder,holder_id,txn_id,out_since,due_at,overdue,state&state=in.(out,quarantined,missing)"),
     rest<LabData["alerts"]>("lab_alerts?select=alert_id,type,status,opened,asset_id,last_person_id,details&status=in.(open,acknowledged)"),

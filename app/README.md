@@ -18,5 +18,5 @@ npm test && npm run typecheck
 1. Merge the homesci-db entry (prefix `lab_`, use of `profiles`).
 2. Merge this, then run the migration in the Supabase SQL Editor and check it with read-only queries.
 3. Add the first admin to `lab_members` (after that, admins add people in Settings).
-4. Deploy `lab-kiosk` and `lab-jobs` with JWT checking off (they check their own key). Secret: `LAB_APP_URL`. `RESEND_API_KEY` is already there for the other apps.
+4. Deploy `lab-kiosk` and `lab-jobs` with JWT checking off (they check their own key). `LAB_APP_URL` is only needed if the web address changes. `RESEND_API_KEY` is already there for the other apps.
 5. Create the Vercel project with root directory `app` and the two `VITE_` values.
