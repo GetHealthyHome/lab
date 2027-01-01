@@ -19,7 +19,7 @@ from .google import GoogleSink
 log = logging.getLogger("lab_toolbox.sync")
 
 PUSH_SECONDS = 30   # PRD: the queue syncs within 5 minutes of reconnecting
-PULL_SECONDS = 600
+PULL_SECONDS = 120  # a PIN given on the website works about this soon
 
 
 def run_once(conn, sink, do_pull: bool, kiosk_id: str = "gate-1") -> bool:

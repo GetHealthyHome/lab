@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from . import pins
 from .db import tx
 from .google import ALERT_STATUSES, PHOTO_FIELDS
 from .sync import pending
@@ -65,6 +66,10 @@ class AppSink:
     # -- pull ---------------------------------------------------------------
 
     def pull(self) -> dict[str, int]:
+        try:  # lets the website give PINs that work here
+            self._post({"op": "pin_key", "key": pins._key().hex()})
+        except Exception:
+            log.exception("PIN key not shared; trying again at the next pull")
         d = self._post({"op": "pull"}).json()
         photos = {t["asset_id"]: p for t in d["tools"] if t.get("photo_path") and (p := self._local_photo(t["photo_path"]))}
         with tx(self.conn):  # all or none, like the Sheet pull
