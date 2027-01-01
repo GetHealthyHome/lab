@@ -67,6 +67,15 @@ describe("the app", () => {
     fireEvent.click(screen.getByText("Sign off: 2 right, 1 not"));
     await waitFor(() => expect(api.signCheck).toHaveBeenCalledWith(2, [{ asset_id: "HHA-001", name: "Tool HHA-001", note: "Gone" }]));
   });
+
+  it("explains itself, with every link going to a real page", async () => {
+    auth.value = signedIn;
+    show("/help");
+    const help = (await screen.findByRole("heading", { name: "How it works" })).closest(".help") as HTMLElement;
+    const menu = new Set(within(screen.getByRole("navigation")).getAllByRole("link").map((a) => a.getAttribute("href")));
+    for (const a of help.querySelectorAll("a")) expect(menu).toContain(a.getAttribute("href"));
+    expect(screen.getByText("How do I add a student?")).toBeTruthy();
+  });
 });
 
 it("numbers the next tool after the highest one in use", () => {

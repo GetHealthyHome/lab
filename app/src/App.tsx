@@ -9,6 +9,7 @@ const PeoplePage = lazy(() => import("./pages/PeoplePage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const CheckPage = lazy(() => import("./pages/CheckPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const HelpPage = lazy(() => import("./pages/HelpPage"));
 
 const LOADING = <div className="center muted">Loading…</div>;
 const NAV = [
@@ -18,6 +19,7 @@ const NAV = [
   { to: "/history", label: "History" },
   { to: "/check", label: "Nightly Check" },
   { to: "/settings", label: "Settings" },
+  { to: "/help", label: "How It Works" },
 ];
 
 export default function App() {
@@ -58,6 +60,7 @@ export default function App() {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/check" element={<CheckPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </Suspense>
