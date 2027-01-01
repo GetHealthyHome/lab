@@ -24,6 +24,9 @@ class FakeApp:
 
     def post(self, url, json, headers, timeout):
         assert headers == {"x-lab-key": "k"}
+        if json["op"] == "pin_key":
+            self.pin_key = bytes.fromhex(json["key"])
+            return Resp({"ok": True})
         if json["op"] == "pull":
             return Resp(self.answer)
         self.pushed.append((json["kind"], json["payload"]))
@@ -123,3 +126,18 @@ def test_staff_returns_and_due_times_come_down_once_and_never_undo_newer_ones(co
     app.answer["returns"] = [ret]
     sink.pull()
     assert conn.execute("SELECT state FROM tool_state WHERE asset_id = 'HHA-0001'").fetchone()[0] == "available"
+
+
+def test_a_pin_given_on_the_website_works_at_the_kiosk(conn, make):
+    """The website makes the same mark with the key this kiosk shares (lab_give_pin in the database)."""
+    import hashlib
+    import hmac
+
+    from lab_toolbox import pins
+
+    person = {"person_id": "S-7", "id_code": None, "name": "Lee", "role": "student", "pin_hash": None, "active": True, "email": None, "has_pin": False}
+    app = FakeApp(people=[person])
+    make(app).pull()
+    person["pin_hash"] = "h1$" + hmac.new(app.pin_key, b"0042", hashlib.sha256).hexdigest()
+    make(app).pull()
+    assert pins.find(conn, "0042")["person_id"] == "S-7"

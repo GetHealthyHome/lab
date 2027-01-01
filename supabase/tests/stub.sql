@@ -6,7 +6,8 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
 end $$;
 alter role service_role bypassrls;
-create schema auth; create schema private; create schema storage;
+create schema auth; create schema private; create schema storage; create schema extensions;
+create extension pgcrypto schema extensions;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth, public, private, storage to anon, authenticated, service_role;
 create table public.profiles (

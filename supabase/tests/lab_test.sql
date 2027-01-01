@@ -71,6 +71,27 @@ select pg_temp.ok((select overdue and holder = 'Sam Student' and nfc_uid is null
 select pg_temp.ok((select nfc_uid = '04AA' from public.lab_tools where asset_id = 'HHA-002'), 'and lands on the new one');
 select pg_temp.ok((select j #>> '{people,0,pin_hash}' = 'h1$abc' and not j -> 'settings' ? 'alert_email' and jsonb_array_length(j -> 'tools') = 2
                      from public.lab_kiosk_pull() j), 'the kiosk gets PIN marks back, and no staff emails');
+-- PINs from the website: the same mark the kiosk would make (pins.py: 'h1$' + HMAC-SHA256 of the PIN).
+select pg_temp.refused($$select public.lab_kiosk_pin_key('short')$$, 'a bad PIN key is refused');
+reset role;
+select set_config('request.jwt.claim.sub', :staff, false);
+set role authenticated;
+select pg_temp.refused($$select public.lab_give_pin('S-1')$$, 'no website PINs before the kiosk shares its key');
+select pg_temp.refused($$select public.lab_kiosk_pin_key(repeat('ab', 32))$$, 'staff can''t set the key');
+set role service_role;
+select public.lab_kiosk_pin_key(repeat('ab', 32));
+set role authenticated;
+insert into public.lab_people (person_id, name, role) values ('P-8', 'Ina Instructor', 'instructor');
+select public.lab_give_pin('S-1') as pin \gset
+select pg_temp.ok(:'pin' ~ '^\d{4}$' and public.lab_give_pin('P-8') ~ '^\d{6}$', 'students get 4 digits, staff 6');
+select pg_temp.ok((select has_pin from public.lab_people where person_id = 'P-8'), 'staff see that someone has a PIN');
+select set_config('request.jwt.claim.sub', :boss, false);
+select pg_temp.refused($$select public.lab_give_pin('S-1')$$, 'someone off the list can''t give PINs');
+reset role;
+select pg_temp.ok((select pin_hash = 'h1$' || encode(extensions.hmac(convert_to(:'pin', 'UTF8'), decode(repeat('ab', 32), 'hex'), 'sha256'), 'hex')
+                     from public.lab_people where person_id = 'S-1'), 'the mark is the one the kiosk makes');
+delete from public.lab_people where person_id = 'P-8';
+set role service_role;
 -- A late offline sync: an older return arriving after a newer checkout doesn't win.
 select pg_temp.push('transaction', jsonb_build_object('txn_id', 't0', 'ts', now() - interval '9 hours', 'asset_id', 'HHA-001', 'person_id', 'S-1', 'action', 'in'));
 select pg_temp.ok((select state = 'out' from public.lab_v_tools where asset_id = 'HHA-001'), 'late records keep their own time');

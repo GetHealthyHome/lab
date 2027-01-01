@@ -1,5 +1,6 @@
 // The gate kiosk's only door: it sends its own key (Settings > Kiosk) as x-lab-key, never a person's login.
 //   POST {op: "push", kind, payload}  one queued record; safe to repeat
+//   POST {op: "pin_key", key}         what it makes PIN marks with, so the website can give PINs too
 //   POST {op: "pull"}                 tools, people, settings and staff answers
 //   PUT  ?photo=<file name>           a gate, damage or tool photo; answers {path}
 //   GET  ?photo=<path>                a tool photo, so the kiosk can show it offline
@@ -29,6 +30,10 @@ Deno.serve(async (req) => {
     }
     const body = await req.json();
     if (body.op === "pull") return json(await rpc("lab_kiosk_pull"));
+    if (body.op === "pin_key") {
+      await rpc("lab_kiosk_pin_key", { p_key: body.key });
+      return json({ ok: true });
+    }
     if (body.op === "push" && typeof body.kind === "string" && body.payload && typeof body.payload === "object") {
       await rpc("lab_kiosk_push", { p_kiosk: kiosk, p_kind: body.kind, p: body.payload });
       return json({ ok: true });

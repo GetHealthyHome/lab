@@ -20,7 +20,7 @@ One lean page (`static/index.html`, no libraries) that only talks to the API bel
 Every event gets a color, words and (from the Pi's buzzer) a sound: green outline for a good scan, a red flash with the
 reason for a refusal, an amber border with the needed and scanned battery side by side, a red lock screen with a countdown.
 Dark by default; a supervisor can switch it to light with `screen_theme` on the dashboard's Settings page (the kiosk
-picks it up within 10 minutes). Buttons are at least 80 px (15 mm on the 7" screen); a normal checkout needs no typing. The on-screen keyboard only appears
+picks it up within about 2 minutes). Buttons are at least 80 px (15 mm on the 7" screen); a normal checkout needs no typing. The on-screen keyboard only appears
 for instructor jobs and for finding a tool to report that isn't in your list.
 
 Screens: start (Check out / Return, Report a problem, Instructor) → PIN pad → scanning list with a 45 s countdown bar, a
@@ -157,9 +157,9 @@ Sound: `BUZZER_PIN=i2s` (the default) plays through a digital amp board such as 
 ## Cage monitor
 Like a guard who walks past the shelves on a timer. It takes a snapshot:
 
-- every `snapshot_interval_hours` hours, set in the Sheet's **Settings** tab (default 1; `0.5` works for every 30 minutes). Changes reach the Pi on the next pull, within 10 minutes.
+- every `snapshot_interval_hours` hours, set in the Sheet's **Settings** tab (default 1; `0.5` works for every 30 minutes). Changes reach the Pi on the next pull, within about 2 minutes.
 - 2 minutes after each return session, so the tools have time to go back on their hooks.
-- when the dashboard writes any new value into the `snapshot_request` setting (a timestamp is easiest). It runs after the next pull, so within about 10 minutes.
+- when the dashboard writes any new value into the `snapshot_request` setting (a timestamp is easiest). It runs after the next pull, so within about 2 minutes.
 - 1 minute after any snapshot that saw a problem. An alert only opens once two snapshots in a row agree (C7), so a hand reaching in is ignored.
 
 Spots need a `box` (`[x, y, w, h]` in reference-photo pixels) and a `reference_photo`; spots without them are skipped until they are calibrated. Calibration (C2) happens on the dashboard's **Calibrate** page: it asks the Pi for a reference photo (the `reference_request` setting), the Pi takes one, keeps it in `PHOTO_DIR/references/` and sends a copy to Drive and the `References` tab, and the supervisor draws each spot's box on it. The Sheet stores the photo's Drive link; the Pi swaps it back for its own copy on the next pull. Retake the reference photo whenever the lighting or the camera changes. If the webcam fails, every spot reads "unclear" and turns into Check camera alerts. Two cage cameras: set `CAGE_CAMERA` to both device names with a comma between (use the fixed names under `/dev/v4l/by-id/`, since `video0` and `video2` can swap at boot). The Pi stacks the two views into one tall picture, first camera on top, so calibration, snapshots and alerts work exactly as with one camera; if either camera fails, the whole snapshot counts as failed. Run it on the Pi with `systemctl enable --now lab-toolbox-cage` (unit in `deploy/`), or on a bench with `KIOSK_DB=kiosk.db CAGE_CAMERA=/dev/video0 python -m lab_toolbox.cage`.
